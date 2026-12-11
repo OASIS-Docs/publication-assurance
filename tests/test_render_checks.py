@@ -24,6 +24,7 @@ on the fault.
 from __future__ import annotations
 
 import importlib.util
+import hashlib
 import json
 import sys
 import os
@@ -295,8 +296,67 @@ def test_an_open_projects_own_logo_is_accepted_only_when_named(tmp_path):
     assert by["cover-logo"]["result"] == "FAIL"
     report = rc.run_checks(str(out), extra_logos=(str(tmp_path / "project-logo.png"),))
     logo = next(c for c in report["checks"] if c["id"] == "cover-logo")
-    assert logo["result"] == "PASS" and logo["observed"]["pdf_logo"] == "project-logo.png"
-    assert "project-logo.png" in report["logos"]
+    assert logo["result"] == "PASS"
+    assert logo["observed"]["pdf_logo"] == "extra:project-logo.png"
+    assert logo["observed"]["pdf_logo_match"] == "extra"
+    assert "extra:project-logo.png" in report["logos"]
+    extra = [f for f in report["logo_files"] if f["kind"] == "extra"]
+    assert [f["sha256"] for f in extra] == [
+        hashlib.sha256((tmp_path / "project-logo.png").read_bytes()).hexdigest()]
+    assert report["arguments"]["logos"] == [{"path": extra[0]["path"],
+                                             "sha256": extra[0]["sha256"]}]
+
+
+
+def _other_picture(path):
+    from PIL import Image, ImageDraw
+    other = Image.new("RGB", (300, 62), "white")
+    draw = ImageDraw.Draw(other)
+    for x in range(10, 290, 40):
+        draw.ellipse((x, 10, x + 30, 50), fill=(20, 60, 200))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    other.save(path)
+    return path
+
+
+def test_a_logo_named_like_an_official_file_is_refused(tmp_path):
+    """The review of 11 Dec 2026: some other picture saved as
+    OASISLogo-v3.0.png and passed with --logo replaced the official file, and
+    a cover with no OASIS logo passed, reported as matching OASISLogo-v3.0.png."""
+    fake = _other_picture(tmp_path / "elsewhere" / "OASISLogo-v3.0.png")
+    out = _errata_with_logo(tmp_path, "fake-logo.pdf", str(fake))
+    with pytest.raises(ValueError, match="name of an official OASIS logo file"):
+        rc.run_checks(str(out), extra_logos=(str(fake),))
+    assert rc.main([str(out), "--logo", str(fake)]) != 0
+
+
+def test_a_cover_matched_by_a_logo_given_with_logo_is_reported_as_extra(tmp_path):
+    """A --logo picture can make cover-logo pass, and the report then says
+    the match was to an extra file, with its SHA-256, never to an official
+    one: an audit refuses that unless the record declares the Open Project logo."""
+    other = _other_picture(tmp_path / "other.png")
+    out = _errata_with_logo(tmp_path, "other-logo.pdf", str(other))
+    report = rc.run_checks(str(out), extra_logos=(str(other),))
+    logo = next(c for c in report["checks"] if c["id"] == "cover-logo")
+    assert logo["observed"]["pdf_logo"] == "extra:other.png"
+    assert logo["observed"]["pdf_logo_match"] == "extra"
+    assert "OASISLogo-v3.0.png" not in logo["message"]
+    official = {f["name"] for f in report["logo_files"] if f["kind"] == "official"}
+    assert official == set(rc.LOGO_FILES)
+    assert [f["sha256"] for f in report["logo_files"] if f["kind"] == "extra"] == [
+        hashlib.sha256(other.read_bytes()).hexdigest()]
+
+
+def test_the_official_logo_wins_over_the_same_picture_given_with_logo(tmp_path):
+    copy = tmp_path / "copy-of-the-logo.png"
+    copy.write_bytes((REPO_ROOT / "assets" / "OASISLogo-v3.0.png").read_bytes())
+    out = _errata_with_logo(tmp_path, "real-logo.pdf",
+                            str(REPO_ROOT / "assets" / "OASISLogo-v3.0.png"))
+    report = rc.run_checks(str(out), extra_logos=(str(copy),))
+    logo = next(c for c in report["checks"] if c["id"] == "cover-logo")
+    assert logo["result"] == "PASS"
+    assert logo["observed"]["pdf_logo_match"] == "official"
+    assert logo["observed"]["pdf_logo"] == "OASISLogo-v3.0.png"
 
 
 # ---------------------------------------------------- broken-references ----

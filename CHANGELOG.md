@@ -113,10 +113,41 @@ on the first build of these checks (pull request #108):
   `Verdict: FAIL` (or anything but PASS) is refused whatever tests it names.
   `render/*.py` is now a gated path beside `pub-check/*.py`.
 
+Changes after the second adversarial review of 11 December 2026, which
+returned FAIL on the fixes above:
+
+- `--logo` can no longer stand in for the OASIS logo. A logo given with
+  `--logo` is keyed `extra:<its name>`, one named like an official logo file
+  (`OASISLogo-v3.0.png`) is refused, and on a tie the official file wins. The
+  report lists every reference logo with its kind (official or extra), path
+  and SHA-256 (`logo_files`), says which kind the cover matched
+  (`pdf_logo_match`, and `match` for the HTML), and records the arguments it
+  was run with (`arguments`). Before, some other picture saved as
+  `OASISLogo-v3.0.png` and given with `--logo` replaced the official file, and
+  a cover with no OASIS logo passed all six checks.
+- The Gate change review requires exactly one `Verdict:` line in the review
+  section, and that verdict PASS. Before, a section with its FAIL line deleted
+  passed on its test ids alone.
+- In the audit record tool (`oasis-deploy/audit_report.py`, outside this
+  repository): validate runs the rendering checks again on the package's own
+  PDF and HTML at `package.commit` and refuses PASS unless every result
+  matches the report; a cover matched by a `--logo` file needs the record to
+  declare the Open Project logo by reason and SHA-256; the exemplar must be an
+  OASIS Standard read from docs.oasis-open.org (a local copy is tied to its
+  address and its bytes compared); a package HTML must have had its cover
+  checked; and the rule applies to every record not committed before
+  11 December 2026.
+
 ### Known gaps
 
-The review named these, and they are not built. A rendering check does not
-yet look at:
+The reviews named these, and they are not built.
+
+- Error text a document quotes on purpose is declared with a reason, and
+  nothing checks the reason. A genuine failed reference declared as a
+  quotation passes; only a person reading the declaration in the audit record
+  catches it.
+
+A rendering check does not yet look at:
 
 - the footer's document identifier, stage name and date (a footer left at
   csd01 on a cs01 passes);

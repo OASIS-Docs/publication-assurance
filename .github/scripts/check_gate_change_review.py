@@ -18,9 +18,11 @@ tests. It also passes when it reads `not applicable: <reason>` (a pure
 refactor or a message-text change), and then the reason is on the record.
 A pull request that does not touch a gated path passes without a section.
 
-A review states its verdict as `Verdict: PASS` or `Verdict: FAIL`. A section
-whose stated verdict is anything but PASS is refused, whatever tests it
-names: PR #108 (Dec 2026) carried a review that said FAIL and named four
+A review states its verdict on exactly one line, `Verdict: PASS` or
+`Verdict: FAIL`. A section whose stated verdict is anything but PASS is
+refused, whatever tests it names, and so is one that states no verdict or
+more than one (the second review of 11 Dec 2026: a section with its FAIL line
+deleted passed on its test ids alone): PR #108 (Dec 2026) carried a review that said FAIL and named four
 tests the fix had to add, and this check would have passed it once the tests
 existed, without anyone reviewing the fix. The gated paths are the checker
 (pub-check/) and the rendering checks (render/).
@@ -174,6 +176,12 @@ def evaluate(body: str, base: str, head: str, repo: str = ".") -> tuple[bool, st
             problems.append(f"{path}::{name} was not added or modified by this pull request")
     if problems:
         return False, "; ".join(problems) + "."
+    said = stated_verdicts(section)
+    if len(said) != 1:
+        return False, ("The adversarial review states " + ("no verdict" if not said else
+                       f"{len(said)} verdicts") + ". The independent reviewer states one, "
+                       "'Verdict: PASS' or 'Verdict: FAIL'; the author does not write or "
+                       "delete it.")
     return True, f"Adversarial review pinned by {len(nodes)} test(s) this pull request adds or changes."
 
 

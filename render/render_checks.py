@@ -406,21 +406,44 @@ def _on_white(img):
     return Image.alpha_composite(white, img).convert("RGB")
 
 
+EXTRA_PREFIX = "extra:"
+
+
 def reference_logos(extra: tuple[str, ...] = ()) -> dict[str, dict]:
     """The official OASIS logo files, and any logo named with --logo: an Open
-    Project's cover carries the project's own logo (NIEMOpen's, for one)."""
+    Project's cover carries the project's own logo (NIEMOpen's, for one).
+    The official files come first and are keyed by their own names; a --logo
+    file is keyed "extra:<its name>", so it can never stand in for an official
+    file, and one named like an official file is refused. Each entry records
+    the file's path, SHA-256 and kind (official or extra), and the report
+    lists them, so an audit can see which picture the cover matched."""
     refs = {}
-    for path in [ASSETS / name for name in LOGO_FILES] + [Path(p) for p in extra]:
-        name = path.name
+    official = {n.lower() for n in LOGO_FILES}
+    for path, kind in ([(ASSETS / name, "official") for name in LOGO_FILES]
+                       + [(Path(p), "extra") for p in extra]):
+        if kind == "extra" and path.name.lower() in official:
+            raise ValueError(f"--logo {path} has the name of an official OASIS logo file; an "
+                             f"Open Project's own logo must be named for the project")
+        name = path.name if kind == "official" else EXTRA_PREFIX + path.name
         if not path.is_file():
-            if str(path) in extra:
+            if kind == "extra":
                 raise FileNotFoundError(f"--logo {path} is not a file")
             continue
+        if name in refs:
+            raise ValueError(f"--logo {path}: two logo files share the name {path.name}")
         data = path.read_bytes()
         trimmed = _trim(_on_white(Image.open(io.BytesIO(data))))
         refs[name] = {"sha256": hashlib.sha256(data).hexdigest(), "grid": _grid(trimmed),
-                      "aspect": trimmed.width / trimmed.height, "colour": _ink_colour(trimmed)}
+                      "aspect": trimmed.width / trimmed.height, "colour": _ink_colour(trimmed),
+                      "kind": kind, "path": str(path.resolve())}
     return refs
+
+
+def logo_kind(name: str) -> str:
+    """official, extra, or (none): which kind of reference a match was."""
+    if not name:
+        return "(none)"
+    return "extra" if name.startswith(EXTRA_PREFIX) else "official"
 
 
 def match_logo(img, refs: dict[str, dict]) -> tuple[str, float, float]:
@@ -440,7 +463,8 @@ def match_logo(img, refs: dict[str, dict]) -> tuple[str, float, float]:
             continue
         score = _correlation(grid, ref["grid"])
         distance = _colour_distance(colour, ref["colour"])
-        # a match in shape and colour beats a better match in shape alone
+        # a match in shape and colour beats a better match in shape alone; the
+        # official files come first, so an extra file only as good never wins
         if (is_logo(score, distance), score) > (is_logo(best[1], best[2]), best[1]):
             best = (name, score, distance)
     return best
@@ -677,6 +701,7 @@ class CoverLogo(Check):
                     "pdf_best_match": round(best["score"], 2),
                     "pdf_colour_distance": round(best["distance"], 1) if shaped else None,
                     "pdf_logo": best["logo"] if pdf_found else "(none)",
+                    "pdf_logo_match": logo_kind(best["logo"]) if pdf_found else "(none)",
                     "pdf_logo_kind": best["kind"] if pdf_found else "(none)",
                     "pdf_logo_box_pt": best["box"] if pdf_found else None,
                     "pdf_logo_centre_down_the_page": round(centre, 2) if shaped and centre else None}
@@ -702,6 +727,7 @@ class CoverLogo(Check):
                 f"earlier publication that carries it.")
         if ctx.html is not None:
             h = html_logo(ctx.html, refs)
+            h["match"] = logo_kind(h.get("logo", "")) if h["found"] else "(none)"
             observed["html"] = h
             if not h["found"]:
                 problems.append(
@@ -1183,16 +1209,22 @@ class Context:
 
 def run_checks(pdf_ref: str, html_ref: str | None = None, exemplar_ref: str | None = None,
                pair_png: str | None = None, only: tuple[str, ...] | None = None,
-               extra_logos: tuple[str, ...] = (), quoted: str | None = None) -> dict:
+               extra_logos: tuple[str, ...] = (), quoted: str | None = None,
+               quotations: list[dict] | None = None) -> dict:
     """Run the rendering checks and return the report. `quoted` names the
-    file that declares the document's quotations of error text."""
+    file that declares the document's quotations of error text; `quotations`
+    gives them directly (an audit re-running a report passes the record's).
+    The report records the arguments it was run with, so the run can be
+    repeated on the same bytes and its results compared."""
     if DEPENDENCIES_MISSING:
         raise RuntimeError(f"PyMuPDF and Pillow are required: {DEPENDENCIES_MISSING}")
     pdf = Pdf(Source(pdf_ref))
     html = Source(html_ref) if html_ref else None
     exemplar = Pdf(Source(exemplar_ref)) if exemplar_ref else None
-    quotations = load_quotations(quoted, urllib.parse.urlsplit(pdf_ref).path.rsplit("/", 1)[-1]
-                                 if re.match(r"^https?://", pdf_ref) else Path(pdf_ref).name)
+    if quotations is None:
+        quotations = load_quotations(
+            quoted, urllib.parse.urlsplit(pdf_ref).path.rsplit("/", 1)[-1]
+            if re.match(r"^https?://", pdf_ref) else Path(pdf_ref).name)
     ctx = Context(pdf, html, exemplar, pair_png, tuple(extra_logos), quotations)
     if not ctx.logos:
         raise RuntimeError(f"no official logo files under {ASSETS}")
@@ -1205,6 +1237,11 @@ def run_checks(pdf_ref: str, html_ref: str | None = None, exemplar_ref: str | No
     return {
         "tool": "render_checks.py (OASIS-Docs/publication-assurance)", "version": VERSION,
         "logos": sorted(ctx.logos),
+        "logo_files": [{"name": n, "kind": r["kind"], "sha256": r["sha256"], "path": r["path"]}
+                       for n, r in ctx.logos.items()],
+        "arguments": {"pdf": pdf_ref, "html": html_ref, "exemplar": exemplar_ref,
+                      "logos": [{"path": r["path"], "sha256": r["sha256"]}
+                                for r in ctx.logos.values() if r["kind"] == "extra"]},
         "declared_quotations": quotations,
         "toolchain": ctx.toolchain,
         "rendered": {"target_pdf": {**pdf.source.describe(), "pages": pdf.page_count,
