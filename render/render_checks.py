@@ -13,16 +13,19 @@ both audits said PASS.
 
 These checks open the PDF, render page 1, and measure:
 
-  cover-logo         page 1 of the PDF shows the OASIS logo (an embedded image
-                     or vector artwork, compared with the official logo files
-                     from docs.oasis-open.org/templates/); the HTML's cover
-                     carries it too
+  cover-logo         the head of page 1 of the PDF shows the OASIS logo (an
+                     embedded image or vector artwork, compared in shape and
+                     in colour with the official logo files from
+                     docs.oasis-open.org/templates/); the HTML's cover carries
+                     it too. A superseded logo file passes with a warning
   broken-references  no "Error! Reference source not found" or its relatives
-                     in the PDF or the HTML, except inside a passage declared
-                     with --quoted (an Errata quoting the published wording it
-                     corrects): the passage, its count and the reason are
-                     checked against the text, and one error text outside a
-                     declared passage fails
+                     (Word and LibreOffice in English, German and French;
+                     LaTeX's "??"; "[?]" for a citation) anywhere in the PDF,
+                     footers included, or the HTML, except inside a passage
+                     declared with --quoted (an Errata quoting the published
+                     wording it corrects): the passage, its count and the
+                     reason are checked against the text, and one error text
+                     outside a declared passage fails
   page-size          every page is A4 or US Letter, one size for the document,
                      and the same size as the exemplar
   footer             every page has the OASIS footer: the copyright line and
@@ -30,8 +33,9 @@ These checks open the PDF, render page 1, and measure:
   fonts              no font left unembedded; no stand-in font (Liberation,
                      DejaVu, Nimbus and the like) unless the exemplar embeds
                      the same one; body and title families match the exemplar
-  cover-layout       page 1 beside the exemplar's page 1: logo position, title
-                     size and colour, cover-label colour, left margin, footer
+  cover-layout       page 1 beside the exemplar's page 1: the logo's place
+                     and width, title size and colour, cover-label colour,
+                     left margin
 
 The exemplar is the previous OASIS Standard of the same work, never the TC's
 own earlier stage: an earlier stage with the same fault agrees with the fault.
@@ -59,7 +63,9 @@ evaluated (no exemplar, or a file that could not be read). 3: the exemplar was
 made with another tool, so a comparison was not made. 5: bad invocation.
 
 Needs PyMuPDF and Pillow. What it cannot see: whether the words are right
-(verify/verify_pdf.py compares those), and anything past page 1's layout.
+(verify/verify_pdf.py compares those); the footer's document identifier,
+stage name and date; running headers; the layout of any page after the first;
+PDF bookmarks, link targets, metadata and tagging (CHANGELOG.md, Known gaps).
 """
 
 from __future__ import annotations
@@ -118,20 +124,65 @@ LOGO_URL_RE = re.compile(
 # Part 4 above 0.9; a line of title text scores below 0.3.
 LOGO_MIN_CORRELATION = 0.6
 LOGO_GRID = (96, 20)
+# The correlation is of greyscale pictures, so it cannot tell the logo from
+# the same shape in other colours. The colour of a picture's ink (the mean of
+# the darker half of its non-white pixels) must be within this distance, in
+# 8-bit RGB, of the official file's. Measured on 11 Dec 2026: the logo on 45
+# live covers is 7 to 15 from the official file; the official v3.0 logo with
+# its colour channels swapped is 77, and in greyscale 59.
+LOGO_MAX_COLOUR_DISTANCE = 40.0
+LOGO_COLOUR_WIDTH = 240
+# The logo sits at the head of the cover. Without an exemplar, its centre must
+# be in the top part of page 1; with one, its place is compared with the
+# exemplar's, as a share of the page (cover-layout).
+LOGO_TOP_SHARE = 0.4
+LOGO_PLACE_TOLERANCE = 0.08
 
-BROKEN_REFERENCE_RES = [
-    re.compile(p, re.I) for p in (
-        r"Error!?:?\s+Reference\s+source\s+not\s+found",
-        r"Error!?:?\s+Bookmark\s+not\s+defined",
-        r"Error!?:?\s+No\s+text\s+of\s+specified\s+style",
-        r"Error!?:?\s+Unknown\s+(?:document\s+property|switch|op\s+code)",
-        r"Error!?:?\s+Not\s+a\s+valid\s+(?:bookmark|link|filename)",
-        r"Error!?:?\s+Hyperlink\s+reference\s+not\s+valid",
-    )]
-
+# What a renderer prints where a reference, a field or a table of contents
+# could not be made. Word and LibreOffice in English, German and French (a
+# document made on a machine set to another language prints that language's
+# text), then the stand-ins LaTeX and pandoc leave: "??" after a word that
+# introduces a reference ("Section ??"), and "[?]" standing alone where a
+# citation should be. Each entry is (text as read, the same with spaces gone).
+_REFERENCE_WORDS = (r"(?:sections?|figures?|tables?|chapters?|appendix|appendices|annex(?:es)?|"
+                    r"clauses?|equations?|listings?|examples?|pages?|§)")
+_BROKEN_REFERENCE_PATTERNS = [(p, p.replace(r"\s+", "").replace(r"\s*", "")) for p in (
+    r"Error!?:?\s+Reference\s+source\s+not\s+found",
+    r"Error!?:?\s+Bookmark\s+not\s+defined",
+    r"Error!?:?\s+No\s+text\s+of\s+specified\s+style",
+    r"Error!?:?\s+Unknown\s+(?:document\s+property|switch|op\s+code)",
+    r"Error!?:?\s+Not\s+a\s+valid\s+(?:bookmark|link|filename|result\s+for\s+table|"
+    r"heading\s+level\s+range|embedded\s+object)",
+    r"Error!?:?\s+Hyperlink\s+reference\s+not\s+valid",
+    r"Error!?:?\s+No\s+(?:table\s+of\s+(?:contents|figures)|index)\s+entries\s+found",
+    r"Error!?:?\s+Main\s+Document\s+Only",
+    r"Error!?:?\s+File\s*name\s+not\s+specified",
+    r"Error!?:?\s+No\s+(?:bookmark\s+name\s+given|sequence\s+specified|"
+    r"property\s+name\s+supplied|topic\s+specified)",
+    r"Error!?:?\s+(?:AutoText\s+entry|Document\s+Variable|Style)\s+not\s+defined",
+    r"Error!?:?\s+Use\s+the\s+Home\s+tab\s+to\s+apply",
+    r"Error!?:?\s+Cannot\s+open\s+file",
+    r"Fehler[!:]\s+(?:Verweisquelle|Verweis|Referenz)\s+(?:konnte\s+)?nicht\s+gefunden",
+    r"Fehler[!:]\s+Textmarke\s+nicht\s+definiert",
+    r"Fehler[!:]\s+Kein\s+Text\s+mit\s+angegebener\s+Formatvorlage",
+    r"Fehler[!:]\s+Keine\s+(?:Eintr\u00e4ge|g\u00fcltige\s+Verkn\u00fcpfung)",
+    r"Fehler[!:]\s+Hyperlink-Referenz\s+ung\u00fcltig",
+    r"Fehler[!:]\s+Nur\s+Hauptdokument",
+    r"Fehler[!:]\s+Dateiname\s+nicht\s+angegeben",
+    r"Erreur\s*[!:]\s+Source\s+d[ue]\s+(?:la\s+)?(?:renvoi|r\u00e9f\u00e9rence)\s+"
+    r"(?:introuvable|non\s+trouv\u00e9e)",
+    r"Erreur\s*[!:]\s+Signet\s+non\s+d\u00e9fini",
+    r"Erreur\s*[!:]\s+R\u00e9f\u00e9rence\s+de\s+lien\s+hypertexte\s+non\s+valide",
+    r"Erreur\s*[!:]\s+Aucune\s+entr\u00e9e\s+de\s+table",
+    r"Erreur\s*[!:]\s+Document\s+principal\s+seulement",
+    r"Erreur\s*[!:]\s+Nom\s+du\s+fichier\s+non\s+sp\u00e9cifi\u00e9",
+    _REFERENCE_WORDS + r"\s+\?\?(?!\?)",
+)] + [
+    (r"(?:(?<=\s)|^)\[\?\](?=[\s.,;:)]|$)", r"\[\?\](?![\]*+?{(|\\\w])"),
+]
+BROKEN_REFERENCE_RES = [re.compile(p, re.I) for p, _ in _BROKEN_REFERENCE_PATTERNS]
 # The same texts with the spaces gone, for text that has been squeezed.
-BROKEN_REFERENCE_SQUEEZED_RES = [
-    re.compile(rx.pattern.replace(r"\s+", ""), re.I) for rx in BROKEN_REFERENCE_RES]
+BROKEN_REFERENCE_SQUEEZED_RES = [re.compile(p, re.I) for _, p in _BROKEN_REFERENCE_PATTERNS]
 _PLAIN_QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 
 PAGE_SIZES = {"A4": (595.28, 841.89), "US Letter": (612.0, 792.0)}
@@ -148,6 +199,14 @@ SYMBOL_FAMILIES = ("opensymbol", "symbol", "wingdings", "zapfdingbats", "starsym
 COVER_LABEL_RE = re.compile(
     r"^\s*(This (?:stage|version)|Previous (?:stage|version)|Latest (?:stage|version)|"
     r"Technical Committee|Chairs?|Editors?|Project|Open Project)\s*:\s*$", re.I)
+
+# The stage a cover states, on a line of its own under the title: what an
+# audit reads to know an exemplar is an OASIS Standard.
+COVER_STAGE_RE = re.compile(
+    r"^\s*((?:Candidate\s+)?OASIS\s+Standard(?:\s+\d+)?(?:\s+incorporating\s+.{0,60})?|"
+    r"OASIS\s+Approved\s+Errata(?:\s+\d+)?|Approved\s+Errata(?:\s+\d+)?|"
+    r"(?:Committee|Project)\s+(?:Specification|Note)(?:\s+Draft)?(?:\s+\d+)?"
+    r"(?:\s*/\s*Public\s+Review\s+Draft\s+\d+)?|Working\s+Draft(?:\s+\d+)?)\s*$", re.I)
 
 FOOTER_BAND = 0.11          # the bottom share of a page the footer sits in
 COPYRIGHT_RE = re.compile(r"(?:©|\(c\)|Copyright).{0,20}OASIS\s+Open", re.I | re.S)
@@ -230,8 +289,9 @@ class Pdf:
         return made_by or "unknown"
 
     def render(self, index: int, clip=None, dpi: int = 100):
-        pix = self.doc[index].get_pixmap(dpi=dpi, clip=clip, colorspace=fitz.csGRAY, alpha=False)
-        return Image.frombytes("L", (pix.width, pix.height), pix.samples)
+        """Part of a page as a colour picture."""
+        pix = self.doc[index].get_pixmap(dpi=dpi, clip=clip, colorspace=fitz.csRGB, alpha=False)
+        return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
 
     def render_rgb(self, index: int, dpi: int = 72):
         pix = self.doc[index].get_pixmap(dpi=dpi, alpha=False)
@@ -265,6 +325,15 @@ class Pdf:
                 weights[fam] = weights.get(fam, 0) + len(span["text"].strip())
         return weights
 
+    def stage_on_cover(self) -> str:
+        """The stage page 1 states on a line of its own ("OASIS Standard",
+        "Committee Specification Draft 02"), or "" when it states none."""
+        for line in self.doc[0].get_text().splitlines():
+            m = COVER_STAGE_RE.match(line)
+            if m:
+                return re.sub(r"\s+", " ", m.group(1)).strip()
+        return ""
+
     def cover(self) -> dict:
         """What page 1 is made of: title, cover labels, left margin, logo."""
         spans = self.spans(0)
@@ -287,14 +356,37 @@ class Pdf:
 # ------------------------------------------------------------------ logo ----
 
 def _trim(img):
-    """Crop a greyscale picture to its ink."""
-    mask = img.point(lambda v: 255 if v < 235 else 0)
+    """Crop a picture to its ink."""
+    mask = img.convert("L").point(lambda v: 255 if v < 235 else 0)
     box = mask.getbbox()
     return img.crop(box) if box else None
 
 
+def _ink_colour(img) -> tuple[float, float, float] | None:
+    """The colour of a picture's ink: the mean RGB of the darker half of its
+    non-white pixels, so the pale edge of each stroke does not count."""
+    rgb = img.convert("RGB")
+    if rgb.width > LOGO_COLOUR_WIDTH:       # one scale for every picture measured
+        rgb = rgb.resize((LOGO_COLOUR_WIDTH,
+                          max(1, round(rgb.height * LOGO_COLOUR_WIDTH / rgb.width))),
+                         Image.LANCZOS)
+    grey = rgb.convert("L").tobytes()
+    data = rgb.tobytes()
+    ink = sorted((g, i) for i, g in enumerate(grey) if g < 235)
+    if not ink:
+        return None
+    ink = ink[:max(1, len(ink) // 2)]
+    return tuple(sum(data[i * 3 + c] for _, i in ink) / len(ink) for c in range(3))
+
+
+def _colour_distance(a, b) -> float:
+    if a is None or b is None:
+        return 442.0            # as far apart as two colours can be
+    return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+
+
 def _grid(img):
-    return list(img.resize(LOGO_GRID, Image.LANCZOS).tobytes())
+    return list(img.convert("L").resize(LOGO_GRID, Image.LANCZOS).tobytes())
 
 
 def _correlation(a: list[int], b: list[int]) -> float:
@@ -311,7 +403,7 @@ def _correlation(a: list[int], b: list[int]) -> float:
 def _on_white(img):
     img = img.convert("RGBA")
     white = Image.new("RGBA", img.size, (255, 255, 255, 255))
-    return Image.alpha_composite(white, img).convert("L")
+    return Image.alpha_composite(white, img).convert("RGB")
 
 
 def reference_logos(extra: tuple[str, ...] = ()) -> dict[str, dict]:
@@ -327,31 +419,42 @@ def reference_logos(extra: tuple[str, ...] = ()) -> dict[str, dict]:
         data = path.read_bytes()
         trimmed = _trim(_on_white(Image.open(io.BytesIO(data))))
         refs[name] = {"sha256": hashlib.sha256(data).hexdigest(), "grid": _grid(trimmed),
-                      "aspect": trimmed.width / trimmed.height}
+                      "aspect": trimmed.width / trimmed.height, "colour": _ink_colour(trimmed)}
     return refs
 
 
-def match_logo(img, refs: dict[str, dict]) -> tuple[str, float]:
-    """The official logo a greyscale picture is most like, and how like."""
+def match_logo(img, refs: dict[str, dict]) -> tuple[str, float, float]:
+    """The official logo a picture is most like: its name, how alike the two
+    are in shape (greyscale correlation), and how far apart their ink colours
+    are. The logo is both: the shape at LOGO_MIN_CORRELATION or more and the
+    colour within LOGO_MAX_COLOUR_DISTANCE (is_logo)."""
     trimmed = _trim(img)
     if trimmed is None or trimmed.width < 12 or trimmed.height < 4:
-        return "", 0.0
+        return "", 0.0, 442.0
     aspect = trimmed.width / trimmed.height
     grid = _grid(trimmed)
-    best = ("", 0.0)
+    colour = _ink_colour(trimmed)
+    best = ("", 0.0, 442.0)
     for name, ref in refs.items():
         if not 0.6 <= aspect / ref["aspect"] <= 1.6:
             continue
         score = _correlation(grid, ref["grid"])
-        if score > best[1]:
-            best = (name, score)
+        distance = _colour_distance(colour, ref["colour"])
+        # a match in shape and colour beats a better match in shape alone
+        if (is_logo(score, distance), score) > (is_logo(best[1], best[2]), best[1]):
+            best = (name, score, distance)
     return best
+
+
+def is_logo(score: float, distance: float) -> bool:
+    return score >= LOGO_MIN_CORRELATION and distance <= LOGO_MAX_COLOUR_DISTANCE
 
 
 def _ink_bands(img) -> list[tuple[int, int]]:
     """Runs of rows that carry ink, top to bottom. A row inked across more
     than half the page is a rule (the template draws one under the logo), and
     is painted out first so it is not measured as part of the artwork."""
+    img = img.convert("L")
     w, h = img.size
     px = img.load()
     for y in range(h):
@@ -368,7 +471,7 @@ def _ink_bands(img) -> list[tuple[int, int]]:
             start = None
     if start is not None:
         bands.append((start, h))
-    return bands
+    return bands, img
 
 
 def pdf_logo_candidates(pdf: Pdf) -> list[dict]:
@@ -387,11 +490,16 @@ def pdf_logo_candidates(pdf: Pdf) -> list[dict]:
         head = fitz.Rect(0, 0, page.rect.width, first_text)
         picture = pdf.render(0, clip=head, dpi=150)
         scale = 72 / 150
-        for top, bottom in _ink_bands(picture):
+        bands, without_rules = _ink_bands(picture)
+        white = Image.new("RGB", picture.size, "white")
+        # the colour picture, with the rules painted out as _ink_bands did
+        picture = Image.composite(picture, white,
+                                  without_rules.point(lambda v: 255 if v < 250 else 0))
+        for top, bottom in bands:
             if bottom - top < 12:        # a rule, not artwork
                 continue
             band = picture.crop((0, top, picture.width, bottom))
-            mask = band.point(lambda v: 255 if v < 235 else 0).getbbox()
+            mask = band.convert("L").point(lambda v: 255 if v < 235 else 0).getbbox()
             if not mask:
                 continue
             box = fitz.Rect(mask[0] * scale, top * scale, mask[2] * scale, bottom * scale)
@@ -417,11 +525,29 @@ class CoverImages(HTMLParser):
             self.before_first_heading = False
 
 
+def _svg_without_gradients(data: bytes) -> bytes:
+    """An SVG with each gradient fill replaced by the gradient's first
+    colour. MuPDF paints a gradient-filled shape black, which is not the
+    picture a browser shows (the mark of the logo in OpenDocument v1.4 OS's
+    HTML is a blue gradient)."""
+    text = data.decode("utf-8", "replace")
+    first = {}
+    for m in re.finditer(r"<(linear|radial)Gradient\b[^>]*\bid=[\"']([^\"']+)[\"'][^>]*>(.*?)"
+                         r"</\1Gradient>", text, re.S | re.I):
+        stop = re.search(r"stop-color\s*[:=]\s*[\"']?\s*(#[0-9a-f]{3,8}|[a-z]+|rgb\([^)]*\))",
+                         m.group(3), re.I)
+        if stop:
+            first[m.group(2)] = stop.group(1)
+    for ident, colour in first.items():
+        text = re.sub(r"url\(\s*[\"']?#" + re.escape(ident) + r"[\"']?\s*\)", colour, text)
+    return text.encode("utf-8")
+
+
 def _picture_from_bytes(data: bytes, hint: str):
     if "svg" in hint.lower() or data.lstrip()[:5] in (b"<?xml", b"<svg "):
-        doc = fitz.open(stream=data, filetype="svg")
-        pix = doc[0].get_pixmap(dpi=150, colorspace=fitz.csGRAY, alpha=False)
-        return Image.frombytes("L", (pix.width, pix.height), pix.samples)
+        doc = fitz.open(stream=_svg_without_gradients(data), filetype="svg")
+        pix = doc[0].get_pixmap(dpi=150, colorspace=fitz.csRGB, alpha=False)
+        return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
     return _on_white(Image.open(io.BytesIO(data)))
 
 
@@ -463,15 +589,34 @@ def html_logo(html: Source, refs: dict[str, dict]) -> dict:
                 return {"found": True, "how": "the same file as the official logo", "logo": name,
                         "src": src[:80]}
         try:
-            name, score = match_logo(_picture_from_bytes(data, hint), refs)
+            name, score, distance = match_logo(_picture_from_bytes(data, hint), refs)
         except Exception as e:  # noqa: BLE001
             tried.append(f"{src[:60]} (not a picture: {e})")
             continue
-        if score >= LOGO_MIN_CORRELATION:
+        if is_logo(score, distance):
             return {"found": True, "how": f"the picture matches the official logo ({score:.2f})",
                     "logo": name, "src": src[:80]}
-        tried.append(f"{src[:60]} (best match {score:.2f})")
+        if score >= LOGO_MIN_CORRELATION:
+            tried.append(f"{src[:60]} (the logo's shape at {score:.2f}, in other colours: "
+                         f"{distance:.0f} from the official file's)")
+        else:
+            tried.append(f"{src[:60]} (best match {score:.2f})")
     return {"found": False, "images_on_cover": len(cover), "tried": tried}
+
+
+def best_logo(pdf: Pdf, refs: dict[str, dict]) -> dict:
+    """The picture on page 1 most like an official logo."""
+    best = {"logo": "", "score": 0.0, "distance": 442.0, "kind": "", "box": None}
+    candidates = pdf_logo_candidates(pdf)
+    for cand in candidates:
+        name, score, distance = match_logo(cand["picture"], refs)
+        # the first of two equally good candidates is kept: an embedded image
+        # before the same picture found again as artwork above the title
+        if (is_logo(score, distance), round(score, 2)) > (
+                is_logo(best["score"], best["distance"]), round(best["score"], 2)):
+            best = {"logo": name, "score": score, "distance": distance, "kind": cand["kind"],
+                    "box": [round(v, 1) for v in cand["box"]]}
+    return {"best": best, "candidates": len(candidates)}
 
 
 # ---------------------------------------------------------------- checks ----
@@ -488,45 +633,73 @@ class Check:
             return self.result(NOT_EVALUATED, {}, "the exemplar's measurements",
                                "NOT EVALUATED: no exemplar was given. Name the previous OASIS "
                                "Standard of the same work with --exemplar.")
+        self.warnings: list[str] = []
         try:
             passed, observed, expected, message = self.measure(ctx)
         except Exception as e:  # noqa: BLE001 - a check that crashed did not pass
-            return self.result(NOT_EVALUATED, {}, "", f"NOT EVALUATED: the check failed to run: {e!r}")
+            out = self.result(NOT_EVALUATED, {}, "",
+                              f"NOT EVALUATED: the check failed to run: {e!r}")
+            out["crashed"] = True
+            return out
         result = NOT_COMPARABLE if passed == NOT_COMPARABLE else PASS if passed else FAIL
-        return self.result(result, observed, expected, message)
+        out = self.result(result, observed, expected, message)
+        out["warnings"] = list(self.warnings)
+        return out
 
     def result(self, result, observed, expected, message) -> dict:
         return {"id": self.id, "result": result, "observed": observed, "expected": expected,
-                "message": message}
+                "message": message, "warnings": [], "crashed": False}
 
     def measure(self, ctx: "Context"):
         raise NotImplementedError
 
 
 class CoverLogo(Check):
+    """The OASIS logo at the head of page 1, in its own shape and colours,
+    and on the HTML cover. A superseded logo file (the two before
+    OASISLogo-v3.0.png) is accepted with a warning: publications made before
+    2021 carry them, and an Errata is made to look like the standard it
+    corrects, so the old logo can be the right one."""
+
     id = "cover-logo"
 
     def measure(self, ctx):
         refs = ctx.logos
-        best = {"logo": "", "score": 0.0, "kind": "", "box": None}
-        candidates = pdf_logo_candidates(ctx.pdf)
-        for cand in candidates:
-            name, score = match_logo(cand["picture"], refs)
-            if score > best["score"]:
-                best = {"logo": name, "score": score, "kind": cand["kind"],
-                        "box": [round(v, 1) for v in cand["box"]]}
-        pdf_found = best["score"] >= LOGO_MIN_CORRELATION
-        observed = {"pdf_page_1_candidates": len(candidates),
+        found = best_logo(ctx.pdf, refs)
+        best, candidates = found["best"], found["candidates"]
+        page = ctx.pdf.doc[0].rect
+        shaped = best["score"] >= LOGO_MIN_CORRELATION
+        coloured = shaped and best["distance"] <= LOGO_MAX_COLOUR_DISTANCE
+        centre = ((best["box"][1] + best["box"][3]) / 2 / page.height) if best["box"] else None
+        placed = coloured and centre is not None and centre <= LOGO_TOP_SHARE
+        pdf_found = placed
+        observed = {"pdf_page_1_candidates": candidates,
                     "pdf_best_match": round(best["score"], 2),
+                    "pdf_colour_distance": round(best["distance"], 1) if shaped else None,
                     "pdf_logo": best["logo"] if pdf_found else "(none)",
                     "pdf_logo_kind": best["kind"] if pdf_found else "(none)",
-                    "pdf_logo_box_pt": best["box"] if pdf_found else None}
+                    "pdf_logo_box_pt": best["box"] if pdf_found else None,
+                    "pdf_logo_centre_down_the_page": round(centre, 2) if shaped and centre else None}
         problems = []
-        if not pdf_found:
+        if not shaped:
             problems.append(
-                f"Page 1 of the PDF does not show the OASIS logo: {len(candidates)} candidate "
+                f"Page 1 of the PDF does not show the OASIS logo: {candidates} candidate "
                 f"picture(s) on the page, best match {best['score']:.2f} against the official "
                 f"logo files (a match is {LOGO_MIN_CORRELATION} or more).")
+        elif not coloured:
+            problems.append(
+                f"Page 1 of the PDF shows the OASIS logo's shape in other colours: its ink is "
+                f"{best['distance']:.0f} from {best['logo']}'s in RGB (the logo is within "
+                f"{LOGO_MAX_COLOUR_DISTANCE:.0f}).")
+        elif not placed:
+            problems.append(
+                f"The OASIS logo is not at the head of page 1: its centre is {centre:.0%} of the "
+                f"way down the page (the head is the top {LOGO_TOP_SHARE:.0%}).")
+        if pdf_found and best["logo"] in LOGO_FILES and best["logo"] != CURRENT_LOGO:
+            self.warnings.append(
+                f"Superseded logo: page 1 of the PDF carries {best['logo']}; the current logo "
+                f"is {CURRENT_LOGO}. Right only where the document is made to match an "
+                f"earlier publication that carries it.")
         if ctx.html is not None:
             h = html_logo(ctx.html, refs)
             observed["html"] = h
@@ -534,11 +707,16 @@ class CoverLogo(Check):
                 problems.append(
                     f"The HTML's cover does not carry the OASIS logo: {h['images_on_cover']} "
                     f"image(s) before the first section heading, none the official logo.")
+            elif h["logo"] in LOGO_FILES and h["logo"] != CURRENT_LOGO:
+                self.warnings.append(
+                    f"Superseded logo: the HTML cover carries {h['logo']}; the current logo "
+                    f"is {CURRENT_LOGO}.")
         else:
             observed["html"] = "(no HTML given)"
         ctx.shared["logo_box"] = best["box"] if pdf_found else None
-        expected = ("the OASIS logo on page 1 of the PDF and on the HTML cover, matching "
-                    + ", ".join(refs) + " from docs.oasis-open.org/templates/")
+        expected = ("the OASIS logo at the head of page 1 of the PDF, in its own colours, and "
+                    "on the HTML cover, matching " + ", ".join(refs)
+                    + " from docs.oasis-open.org/templates/")
         if problems:
             return False, observed, expected, " ".join(problems)
         return True, observed, expected, (
@@ -631,7 +809,7 @@ class BrokenReferences(Check):
 
     def measure(self, ctx):
         quotations = ctx.quotations
-        hits, pdf_pages = [], []
+        hits, pdf_pages, whole_pages = [], [], []
         for i in range(ctx.pdf.page_count):
             page = ctx.pdf.doc[i]
             text = re.sub(r"\s+", " ", page.get_text())
@@ -641,6 +819,7 @@ class BrokenReferences(Check):
             r = page.rect      # the body, without the footer, so a passage can cross pages
             pdf_pages.append(page.get_text(
                 clip=fitz.Rect(r.x0, r.y0, r.x1, r.y1 - r.height * FOOTER_BAND)))
+            whole_pages.append(page.get_text())
         html_text = None
         if ctx.html is not None:
             html_text = re.sub(r"<(script|style)\b.*?</\1>", " ",
@@ -671,6 +850,16 @@ class BrokenReferences(Check):
         problems: list[str] = []
         declared = sum(q["count"] for q in quotations)
         counts = {"PDF": self._undeclared("PDF", "\n".join(pdf_pages), quotations, problems)}
+        # A declared passage is looked for in the body of the pages, so that it
+        # can run from one page to the next. Error text anywhere else on a
+        # page (the footer band: a Word STYLEREF field in a footer prints
+        # exactly this) is in no declared passage, and is counted here.
+        everywhere = sum(len(self._error_spans(_squeeze(t))) for t in whole_pages)
+        elsewhere = everywhere - counts["PDF"]
+        if elsewhere > 0:
+            problems.append(f"{elsewhere} error text(s) in the PDF are outside the body of the "
+                            f"page (in a footer), and so outside every declared quotation")
+            counts["PDF"] = everywhere
         if html_text is not None:
             counts["HTML"] = self._undeclared("HTML", html_text, quotations, problems)
         observed["error_texts"] = counts
@@ -897,12 +1086,8 @@ class CoverLayout(Check):
         refs = ctx.logos
 
         def logo_box(pdf):
-            best = (0.0, None)
-            for cand in pdf_logo_candidates(pdf):
-                _n, score = match_logo(cand["picture"], refs)
-                if score > best[0]:
-                    best = (score, [round(v, 1) for v in cand["box"]])
-            return best[1] if best[0] >= LOGO_MIN_CORRELATION else None
+            best = best_logo(pdf, refs)["best"]
+            return best["box"] if is_logo(best["score"], best["distance"]) else None
 
         mine["logo_box"], theirs["logo_box"] = logo_box(ctx.pdf), logo_box(ctx.exemplar)
         observed = {"target": mine, "exemplar": theirs}
@@ -920,6 +1105,16 @@ class CoverLayout(Check):
                 problems.append(
                     f"The logo is {mine['logo_box'][2] - mine['logo_box'][0]:.0f} pt wide; the "
                     f"exemplar's is {theirs['logo_box'][2] - theirs['logo_box'][0]:.0f} pt.")
+
+            def place(cover):
+                b = cover["logo_box"]
+                return (b[0] / cover["page_width"], (b[1] + b[3]) / 2 / cover["page_height"])
+            (mx, my), (tx, ty) = place(mine), place(theirs)
+            if abs(my - ty) > LOGO_PLACE_TOLERANCE or abs(mx - tx) > LOGO_PLACE_TOLERANCE:
+                problems.append(
+                    f"The logo is not where the exemplar's is: its left edge is {mx:.0%} of the "
+                    f"way across page 1 and its centre {my:.0%} of the way down; the exemplar's "
+                    f"are {tx:.0%} and {ty:.0%}.")
         if not ctx.comparable:
             observed["exemplar_not_compared"] = ctx.toolchain_note
             self._pair(ctx, observed)
@@ -1003,6 +1198,7 @@ def run_checks(pdf_ref: str, html_ref: str | None = None, exemplar_ref: str | No
         raise RuntimeError(f"no official logo files under {ASSETS}")
     results = [c().run(ctx) for c in CHECKS if only is None or c.id in only]
     failed = [r["id"] for r in results if r["result"] == FAIL]
+    warnings = [w for r in results for w in r.get("warnings") or []]
     missing = [r["id"] for r in results if r["result"] == NOT_EVALUATED]
     apart = [r["id"] for r in results if r["result"] == NOT_COMPARABLE]
     verdict = FAIL if failed else NOT_EVALUATED if missing else NOT_COMPARABLE if apart else PASS
@@ -1011,15 +1207,17 @@ def run_checks(pdf_ref: str, html_ref: str | None = None, exemplar_ref: str | No
         "logos": sorted(ctx.logos),
         "declared_quotations": quotations,
         "toolchain": ctx.toolchain,
-        "rendered": {"target_pdf": {**pdf.source.describe(), "pages": pdf.page_count},
+        "rendered": {"target_pdf": {**pdf.source.describe(), "pages": pdf.page_count,
+                                    "stage_on_cover": pdf.stage_on_cover()},
                      "target_html": html.describe() if html else None,
-                     "exemplar_pdf": ({**exemplar.source.describe(), "pages": exemplar.page_count}
+                     "exemplar_pdf": ({**exemplar.source.describe(), "pages": exemplar.page_count,
+                                       "stage_on_cover": exemplar.stage_on_cover()}
                                       if exemplar else None),
                      "what": "page 1 of the target PDF rendered at 150 dpi and compared with the "
                              "official logo files" + (" and with page 1 of the exemplar"
                                                       if exemplar else "")
                              + "; every page's size, fonts, footer text and body text read"},
-        "checks": results, "failed": failed, "not_evaluated": missing,
+        "checks": results, "failed": failed, "warnings": warnings, "not_evaluated": missing,
         "not_comparable": apart, "verdict": verdict}
 
 
@@ -1057,6 +1255,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         for r in report["checks"]:
             print(f"{r['result']:<14} {r['id']:<18} {r['message']}")
+            for w in r.get("warnings") or []:
+                print(f"{'WARNING':<14} {r['id']:<18} {w}")
         print(f"verdict: {report['verdict']}")
     return {PASS: 0, FAIL: 1, NOT_EVALUATED: 2, NOT_COMPARABLE: 3}[report["verdict"]]
 

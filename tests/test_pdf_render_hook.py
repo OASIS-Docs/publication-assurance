@@ -77,7 +77,7 @@ def test_checks_that_did_not_run_are_reported_not_passed(monkeypatch):
     monkeypatch.setattr(oasis_pub_check, "_load_render_checks",
                         lambda: (None, "PyMuPDF and Pillow are not installed"))
     f, found = run(ERRATA_PDF, ERRATA_HTML)
-    assert len(found) == 1 and found[0][0] == "WARN"
+    assert len(found) == 1 and found[0][0] == "BLOCKER"
     assert found[0][1].startswith("NOT EVALUATED: the rendering checks did not run")
     assert "pdf-render" not in f.observed
 
@@ -87,3 +87,134 @@ def test_an_unreadable_pdf_is_reported(tmp_path):
     bad.write_bytes(b"not a pdf")
     _, found = run(bad, None)
     assert found and found[0][1].startswith("NOT EVALUATED: the rendering checks could not read")
+
+
+# ------------------------------- a check that did not run is never a pass ----
+# The adversarial review of 11 December 2026 found the Validation Report
+# reading PASS for the cover logo, the cross-references, the page size, the
+# footer and the fonts on the published Errata (which has no logo) whenever
+# PyMuPDF was missing, and PASS for the logo when the logo check crashed.
+
+import sys  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pub-check"))
+import validation_report  # noqa: E402
+
+RENDER_ROWS = {
+    "logo": "Page 1 of the PDF, and the HTML cover, show the OASIS logo",
+    "references": "No failed cross-reference is printed as error text",
+    "size": "Every PDF page is A4 or US Letter, one size throughout",
+    "footer": "Every PDF page carries the OASIS footer",
+    "fonts": "Every font is embedded and none is a stand-in",
+    "run": "The rendering checks run on the PDF",
+    "open": "The rendering checks can open the PDF",
+    "complete": "Each rendering check completes",
+}
+
+
+def report_rows(f):
+    """The Validation Report's rows for pdf-render, built from pub-check's
+    own findings as the --json report carries them."""
+    data = {"findings": f.items, "observed": {**f.observed,
+                                              "filenames": {"formats_present": "html, pdf"}},
+            "conditions": oasis_pub_check.conditions_inventory()}
+    rows = {r["condition"]: r for r in validation_report.condition_rows(data)
+            if r["check"] == "pdf-render"}
+    assert set(RENDER_ROWS.values()) == set(rows), "the pdf-render conditions changed"
+    record = validation_report.build_record(data, "t", None, "2026-12-11")
+    return {k: rows[v] for k, v in RENDER_ROWS.items()}, record
+
+
+def test_validation_report_rows_when_the_checks_ran():
+    f, _ = run(ERRATA_PDF, ERRATA_HTML)
+    rows, record = report_rows(f)
+    assert rows["logo"]["result"] == "BLOCKER" and rows["references"]["result"] == "BLOCKER"
+    assert [rows[k]["result"] for k in ("size", "footer", "run", "open", "complete")] == ["PASS"] * 5
+    assert record["publication_ready"] is False
+
+
+def test_validation_report_rows_are_not_pass_when_the_checks_did_not_run(monkeypatch):
+    monkeypatch.setattr(oasis_pub_check, "_load_render_checks",
+                        lambda: (None, "PyMuPDF and Pillow are not installed"))
+    f, found = run(ERRATA_PDF, ERRATA_HTML)
+    assert [s for s, _ in found] == ["BLOCKER"] and f.blockers == 1
+    rows, record = report_rows(f)
+    assert rows["run"]["result"] == "BLOCKER"
+    for key, row in rows.items():
+        assert row["result"] != "PASS", f"{row['condition']} reads PASS and was never measured"
+        if key != "run":
+            assert row["result"] == "NA" and row["observed"].startswith("NOT EVALUATED")
+    assert record["publication_ready"] is False
+    by_class = {c["check"]: c for c in record["classes"]}
+    assert by_class["pdf-render"]["result"].startswith("BLOCKER")
+
+
+def test_validation_report_rows_are_not_pass_when_the_pdf_cannot_be_read(tmp_path):
+    bad = tmp_path / "bad.pdf"
+    bad.write_bytes(b"not a pdf")
+    f, found = run(bad, None)
+    assert [s for s, _ in found] == ["BLOCKER"]
+    rows, record = report_rows(f)
+    assert rows["open"]["result"] == "BLOCKER"
+    assert all(row["result"] != "PASS" for row in rows.values())
+    assert record["publication_ready"] is False
+
+
+@pytest.mark.parametrize("check, key", [
+    ("CoverLogo", "logo"), ("BrokenReferences", "references"), ("PageSize", "size"),
+    ("Footer", "footer"), ("Fonts", "fonts")])
+def test_validation_report_row_is_not_pass_when_its_one_check_crashes(monkeypatch, check, key):
+    rc, why = oasis_pub_check._load_render_checks()
+    assert rc is not None, why
+
+    def crash(self, ctx):
+        raise RuntimeError("planted crash")
+    monkeypatch.setattr(getattr(rc, check), "measure", crash)
+    monkeypatch.setattr(oasis_pub_check, "_load_render_checks", lambda: (rc, ""))
+    f, found = run(OS_PDF, OS_HTML)
+    blockers = [m for s, m in found if s == "BLOCKER"]
+    assert len(blockers) == 1 and blockers[0].startswith("NOT EVALUATED: the ")
+    assert "planted crash" in blockers[0]
+    rows, record = report_rows(f)
+    assert rows["complete"]["result"] == "BLOCKER"
+    assert rows[key]["result"] == "NA" and rows[key]["observed"].startswith("NOT EVALUATED")
+    others = [k for k in ("logo", "references", "size", "footer", "fonts") if k != key]
+    assert [rows[k]["result"] for k in others] == ["PASS"] * 4
+    assert record["publication_ready"] is False
+
+
+def test_fonts_measured_without_an_exemplar_read_pass_and_say_what_was_not_compared():
+    f, found = run(OS_PDF, OS_HTML)
+    assert found == []
+    assert f.observed["pdf-render"]["fonts"].startswith("PASS (embedded, no stand-in")
+    rows, record = report_rows(f)
+    assert rows["fonts"]["result"] == "PASS"
+    assert record["publication_ready"] is True
+
+
+def test_a_superseded_logo_is_a_warning_in_pub_check(tmp_path):
+    doc = fitz.open(str(ERRATA_PDF))
+    doc[0].insert_image(fitz.Rect(57, 30, 257, 71),
+                        filename=str(FIX.parent.parent.parent / "assets" / "OASISLogo-v2.0.jpg"))
+    out = tmp_path / "old-logo.pdf"
+    doc.save(str(out))
+    f, found = run(out, None)
+    assert [m for s, m in found if s == "BLOCKER" and m.startswith("Cover logo")] == []
+    assert [m for s, m in found if s == "BLOCKER"][0].startswith("Failed cross-references")
+    warned = [m for s, m in found if s == "WARN" and m.startswith("Cover logo: Superseded logo: ")]
+    assert len(warned) == 1 and "OASISLogo-v2.0.jpg" in warned[0]
+    rows, _ = report_rows(f)
+    assert rows["logo"]["result"] == "WARN"
+
+
+def test_the_action_and_the_reusable_workflow_fail_when_pymupdf_does_not_install():
+    """The action's install step used to end in `|| echo`, so a runner
+    without PyMuPDF ran pub-check with the rendering checks silently off."""
+    root = Path(__file__).resolve().parent.parent
+    for rel in ("action.yml", ".github/workflows/pub-check.yml",
+                ".github/workflows/make-manifest.yml"):
+        text = (root / rel).read_text()
+        lines = [ln for ln in text.splitlines() if "pip install" in ln and "pymupdf" in ln]
+        assert lines, f"{rel} does not install PyMuPDF"
+        assert all("||" not in ln for ln in lines), f"{rel} lets the install fail"
+        assert 'python3 -c "import pymupdf, PIL"' in text, f"{rel} does not prove the import"

@@ -32,9 +32,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
 
       # The rendering checks (cover logo, page size, footer, fonts) open the
-      # PDF; without these two packages pub-check reports them NOT EVALUATED.
+      # PDF; without these two packages pub-check reports them NOT EVALUATED,
+      # which is a blocker. A failed install fails the job here.
       - name: Install PyMuPDF and Pillow (rendering checks)
-        run: python3 -m pip install --quiet pymupdf pillow
+        run: |
+          python3 -m pip install --quiet pymupdf pillow
+          python3 -c "import pymupdf, PIL"
 
       - name: Run the OASIS publication checks
         run: python3 pub-check/oasis_pub_check.py "${{ github.event.inputs.stage_dir }}"

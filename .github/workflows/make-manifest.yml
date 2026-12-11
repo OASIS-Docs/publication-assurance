@@ -21,6 +21,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      # pub-check opens each PDF (the rendering checks); without these two
+      # packages it reports them NOT EVALUATED, which is a blocker.
+      - name: Install PyMuPDF and Pillow (rendering checks)
+        run: |
+          python3 -m pip install --quiet pymupdf pillow
+          python3 -c "import pymupdf, PIL"
       - name: Generate manifests
         run: |
           PUB_CHECK_OFFLINE=1 python3 pub-check/oasis_pub_check.py \

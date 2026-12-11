@@ -267,7 +267,7 @@ jobs:
           wkhtmltopdf --version
 
       - name: Install test dependencies
-        run: python3 -m pip install pytest beautifulsoup4 PyYAML requests pymupdf
+        run: python3 -m pip install pytest beautifulsoup4 PyYAML requests pymupdf pillow
 
       - name: Render a real package and measure its type sizes
         env:

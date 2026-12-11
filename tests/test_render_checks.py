@@ -102,6 +102,10 @@ def test_the_published_errata_fails_and_the_report_names_what_was_rendered():
     rendered = report["rendered"]
     assert rendered["target_pdf"]["pages"] == 9 and len(rendered["target_pdf"]["sha256"]) == 64
     assert rendered["exemplar_pdf"]["source"].endswith("os-part1-introduction.pdf")
+    # the stage each cover states, which is how an audit knows the exemplar is
+    # an OASIS Standard
+    assert rendered["exemplar_pdf"]["stage_on_cover"] == "OASIS Standard"
+    assert rendered["target_pdf"]["stage_on_cover"] == "OASIS Approved Errata"
     assert "page 1" in rendered["what"]
 
 
@@ -145,6 +149,95 @@ def test_cover_logo_finds_an_embedded_image_logo(tmp_path):
     _, by = results(out)
     assert by["cover-logo"]["result"] == "PASS"
     assert by["cover-logo"]["observed"]["pdf_logo_kind"] == "embedded image"
+
+
+def _logo_png(tmp_path, name, change=lambda im: im):
+    """The official v3.0 logo on white, changed, as a file to put on a page."""
+    from PIL import Image
+    im = Image.open(REPO_ROOT / "assets" / "OASISLogo-v3.0.png").convert("RGBA")
+    im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), im).convert("RGB")
+    out = tmp_path / name
+    change(im).save(out)
+    return str(out)
+
+
+HEAD_OF_PAGE = (57, 30, 257, 71)
+
+
+def _errata_with_logo(tmp_path, name, logo, box=HEAD_OF_PAGE):
+    return _errata_with(tmp_path, name,
+                        lambda d: d[0].insert_image(fitz.Rect(*box), filename=logo))
+
+
+def test_a_recoloured_logo_fails(tmp_path):
+    """The official logo with its colour channels swapped (blue to red) has
+    the logo's shape exactly, and is not the logo."""
+    from PIL import Image
+    same = _errata_with_logo(tmp_path, "same.pdf", _logo_png(tmp_path, "same.png"))
+    _, by = results(same)
+    assert by["cover-logo"]["result"] == "PASS"
+    assert by["cover-logo"]["observed"]["pdf_colour_distance"] < 25
+
+    def swap(im):
+        r, g, b = im.split()
+        return Image.merge("RGB", (b, r, g))
+    red = _errata_with_logo(tmp_path, "red.pdf", _logo_png(tmp_path, "red.png", swap))
+    _, by = results(red)
+    logo = by["cover-logo"]
+    assert logo["result"] == "FAIL"
+    assert "the OASIS logo's shape in other colours" in logo["message"]
+    assert logo["observed"]["pdf_best_match"] >= 0.95      # the shape did match
+    assert logo["observed"]["pdf_colour_distance"] > rc.LOGO_MAX_COLOUR_DISTANCE
+    grey = _errata_with_logo(tmp_path, "grey.pdf",
+                             _logo_png(tmp_path, "grey.png", lambda im: im.convert("L")))
+    _, by = results(grey)
+    assert by["cover-logo"]["result"] == "FAIL"
+
+
+def test_a_recoloured_logo_fails_on_the_html_cover(tmp_path):
+    import base64
+    from PIL import Image
+
+    def swap(im):
+        r, g, b = im.split()
+        return Image.merge("RGB", (b, r, g))
+    for name, change, found in (("same.png", lambda im: im, True), ("red.png", swap, False)):
+        data = base64.b64encode(Path(_logo_png(tmp_path, name, change)).read_bytes()).decode()
+        html = tmp_path / (name + ".html")
+        html.write_text(f'<html><body><img src="data:image/png;base64,{data}"><h1>T</h1>'
+                        f'<h2>1 Introduction</h2></body></html>')
+        _, by = results(OS_PDF, html)
+        assert by["cover-logo"]["observed"]["html"]["found"] is found
+        assert (by["cover-logo"]["result"] == "PASS") is found
+
+
+def test_the_logo_must_be_at_the_head_of_page_1(tmp_path):
+    logo = _logo_png(tmp_path, "logo.png")
+    foot = _errata_with_logo(tmp_path, "foot.pdf", logo, (57, 700, 257, 741))
+    _, by = results(foot)
+    assert by["cover-logo"]["result"] == "FAIL"
+    assert "not at the head of page 1" in by["cover-logo"]["message"]
+
+
+def test_a_superseded_logo_passes_with_a_warning(tmp_path):
+    """OASISLogo-v2.0.jpg and OASISLogo.jpg were the logo once. Every one of
+    the 47 live publications swept on 11 December 2026 (2024 to 2026) carries
+    v3.0; OASIS Standards from before 2021 carry the older two, and an Errata
+    is made to look like its standard. So: accepted, and said."""
+    current = _errata_with_logo(tmp_path, "current.pdf",
+                                str(REPO_ROOT / "assets" / rc.CURRENT_LOGO))
+    report, by = results(current)
+    assert by["cover-logo"]["result"] == "PASS" and by["cover-logo"]["warnings"] == []
+    assert report["warnings"] == []
+    for old in ("OASISLogo-v2.0.jpg", "OASISLogo.jpg"):
+        assert old in rc.LOGO_FILES and old != rc.CURRENT_LOGO
+        pdf = _errata_with_logo(tmp_path, old + ".pdf", str(REPO_ROOT / "assets" / old))
+        report, by = results(pdf)
+        assert by["cover-logo"]["result"] == "PASS"
+        assert len(by["cover-logo"]["warnings"]) == 1
+        assert by["cover-logo"]["warnings"][0].startswith(f"Superseded logo: page 1 of the PDF "
+                                                          f"carries {old}")
+        assert report["warnings"] == by["cover-logo"]["warnings"]
 
 
 def test_cover_logo_is_not_satisfied_by_some_other_picture(tmp_path):
@@ -322,13 +415,64 @@ def test_broken_references_passes_on_the_exemplar():
 
 @pytest.mark.parametrize("text", [
     "Error! Reference source not found.", "Error! Bookmark not defined.",
-    "Error: Reference source not found", "Error! No text of specified style in document."])
+    "Error: Reference source not found", "Error! No text of specified style in document.",
+    # the review of 11 December 2026 planted these and each one passed
+    "Error! No table of contents entries found.", "Error! No table of figures entries found.",
+    "Error! Main Document Only.", "Error! Filename not specified.",
+    "Error! Not a valid result for table.",
+    "Fehler! Verweisquelle konnte nicht gefunden werden.", "Fehler! Textmarke nicht definiert.",
+    "Fehler: Referenz nicht gefunden",
+    "Erreur ! Source du renvoi introuvable.", "Erreur\u00a0! Signet non d\u00e9fini.",
+    # what LaTeX and pandoc leave where a reference or a citation did not resolve
+    "Section ?? below", "Figure ??.", "Table ??, and", "[?] for the details", "[?]."])
 def test_broken_references_knows_each_error_text(tmp_path, text):
     out = with_fault(tmp_path, "broken.pdf",
                      lambda d: d[2].insert_text((90, 400), f"see section {text}", fontsize=10))
     _, by = results(out)
     assert by["broken-references"]["result"] == "FAIL"
     assert by["broken-references"]["observed"]["hits"][0]["where"] == "PDF page 3"
+
+
+@pytest.mark.parametrize("text", [
+    "value = first ?? second", "a ?? b : c", "What is a Section ??? Nobody knows.",
+    "the pattern [?]+ matches", "items[?] and items[*]", "use [?(@.price < 10)] to filter",
+    "Errors are reported in Section 4.", "Error: the reference source was not given",
+    "Fehler werden in Abschnitt 4 beschrieben."])
+def test_broken_references_does_not_take_ordinary_text_for_error_text(tmp_path, text):
+    out = with_fault(tmp_path, "plain.pdf",
+                     lambda d: d[2].insert_text((90, 400), f"see {text}", fontsize=10))
+    _, by = results(out)
+    assert by["broken-references"]["result"] == "PASS", by["broken-references"]["message"]
+
+
+def _errata_with(tmp_path, name, edit):
+    doc = fitz.open(str(ERRATA_PDF))
+    edit(doc)
+    out = tmp_path / name
+    doc.save(str(out))
+    return out
+
+
+def test_error_text_in_the_footer_band_fails_with_a_declaration(tmp_path):
+    """One error text at the foot of page 3 of the Errata (where a Word
+    STYLEREF field in a footer prints it), outside both declared passages.
+    The declared count is 17 and the page now holds 18."""
+    out = _errata_with(tmp_path, "footer-error.pdf", lambda d: d[2].insert_text(
+        (90, 800), "Error! Bookmark not defined.", fontsize=8))
+    assert 800 > fitz.open(str(out))[2].rect.height * (1 - rc.FOOTER_BAND), "not in the footer band"
+    _, undeclared = results(out, ERRATA_HTML)
+    assert undeclared["broken-references"]["result"] == "FAIL"
+    _, by = results(out, ERRATA_HTML, quoted=QUOTED)
+    assert by["broken-references"]["result"] == "FAIL"
+    assert "1 error text(s) in the PDF are outside the body of the page" in \
+        by["broken-references"]["message"]
+    assert by["broken-references"]["observed"]["error_texts"]["PDF"] == 18
+    # the same text in the body is still caught the way it was
+    body = _errata_with(tmp_path, "body-error.pdf", lambda d: d[2].insert_text(
+        (90, 400), "Error! Bookmark not defined.", fontsize=8))
+    _, by = results(body, ERRATA_HTML, quoted=QUOTED)
+    assert by["broken-references"]["result"] == "FAIL"
+    assert "outside every declared quotation" in by["broken-references"]["message"]
 
 
 # ------------------------------------------- an exemplar from another tool ----
@@ -591,6 +735,46 @@ def test_cover_layout_fails_on_the_published_errata():
     assert "this cover has none" in layout["message"]
     assert "are coloured #000000; the exemplar's are #2248e5" in layout["message"]
     assert "The left margin is 57 pt; the exemplar's is 90 pt" in layout["message"]
+
+
+EXEMPLAR_LOGO = (89.8, 76.3, 404.6, 139.2)      # where the exemplar's logo is drawn
+
+
+def _exemplar_with_logo_at(tmp_path, name, box):
+    """The exemplar with its logo painted out and the official logo put at
+    `box`: everything else on the cover is the exemplar's own."""
+    def edit(doc):
+        page = doc[0]
+        page.draw_rect(fitz.Rect(*EXEMPLAR_LOGO) + (-3, -3, 3, 3), color=(1, 1, 1), fill=(1, 1, 1))
+        # clear the page under the logo's new place, so that the cover's own
+        # text does not show through the picture and change its colours
+        page.draw_rect(fitz.Rect(*box) + (-3, -3, 3, 3), color=(1, 1, 1), fill=(1, 1, 1))
+        page.insert_image(fitz.Rect(*box),
+                          filename=str(REPO_ROOT / "assets" / "OASISLogo-v3.0.png"))
+    return with_fault(tmp_path, name, edit)
+
+
+def test_cover_layout_fails_when_the_logo_moves(tmp_path):
+    """The logo's place is compared with the exemplar's. The same logo, the
+    same size, lower on page 1 or across it, is not the exemplar's cover."""
+    x0, y0, x1, y1 = EXEMPLAR_LOGO
+    same = _exemplar_with_logo_at(tmp_path, "same.pdf", EXEMPLAR_LOGO)
+    _, by = results(same, exemplar=OS_PDF)
+    assert by["cover-logo"]["result"] == "PASS"
+    assert by["cover-layout"]["result"] == "PASS", by["cover-layout"]["message"]
+    # to the foot of page 1: not at the head, and not where the exemplar's is
+    foot = _exemplar_with_logo_at(tmp_path, "foot.pdf", (x0, 690, x1, 690 + y1 - y0))
+    _, by = results(foot, exemplar=OS_PDF)
+    assert by["cover-logo"]["result"] == "FAIL"
+    assert by["cover-layout"]["result"] == "FAIL"
+    assert "The logo is not where the exemplar's is" in by["cover-layout"]["message"]
+    # across the page at the same height, still at the head: cover-logo is
+    # satisfied, and only the comparison with the exemplar sees the move
+    right = _exemplar_with_logo_at(tmp_path, "right.pdf", (x0 + 150, y0, x1 + 150, y1))
+    _, by = results(right, exemplar=OS_PDF)
+    assert by["cover-logo"]["result"] == "PASS"
+    assert by["cover-layout"]["result"] == "FAIL"
+    assert "The logo is not where the exemplar's is" in by["cover-layout"]["message"]
 
 
 def test_cover_layout_passes_on_the_exemplar_and_writes_the_pair(tmp_path):

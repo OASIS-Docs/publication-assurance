@@ -2192,6 +2192,10 @@ def check_pdf_cover(pdf_path: str, title: str, f: Findings) -> None:
 # failed-reference error text on purpose (render/render_checks.py checks each
 # against the text). None: nothing is declared, and any such text is a blocker.
 QUOTED_ERROR_TEXT: str | None = None
+# The rendering checks pub-check runs itself; the two that need an exemplar
+# (fonts against the exemplar's families, cover-layout) are run from
+# render/render_checks.py, which is given one.
+RENDER_CHECKS_RUN = ("cover-logo", "broken-references", "page-size", "footer", "fonts")
 
 
 def _load_render_checks():
@@ -2225,33 +2229,57 @@ def check_pdf_render(pdf_path: str, html_path: str | None, f: Findings) -> None:
     wording it corrects: such a passage is declared with --quoted, and the
     declaration is checked against the text. The measuring is render/render_checks.py's;
     its two comparisons with an exemplar (fonts, cover layout) are run from
-    that tool, which is given the exemplar. A rendering check that did not run
-    says NOT EVALUATED: it is never counted as a pass."""
+    that tool, which is given the exemplar.
+
+    A rendering check that did not run is a BLOCKER that says NOT EVALUATED:
+    the package has a PDF nobody looked at, and a result with no blocker
+    reads as a pass to everything downstream (the Validation Report, the
+    audit, the Publication Console). That holds for the whole set (PyMuPDF or
+    Pillow missing, render_checks.py absent, a PDF that cannot be opened) and
+    for one check that crashed. The Validation Report shows each condition
+    that was not measured as not evaluated, never as PASS."""
     rc, why = _load_render_checks()
     if rc is None:
-        f.add(WARN, "pdf-render",
+        f.add(BLOCKER, "pdf-render",
               f"NOT EVALUATED: the rendering checks did not run ({why}). The PDF's cover "
-              f"logo, cross-references, page size, footer and fonts were not looked at; run "
-              f"render/render_checks.py on the PDF before relying on this result.")
+              f"logo, cross-references, page size, footer and fonts were not looked at. "
+              f"Install PyMuPDF and Pillow (python3 -m pip install pymupdf pillow) and run "
+              f"the checks again; this is not a fault in the document.")
         return
     try:
         report = rc.run_checks(pdf_path, html_path, None,
-                               only=("cover-logo", "broken-references", "page-size",
-                                     "footer", "fonts"), quoted=QUOTED_ERROR_TEXT)
+                               only=RENDER_CHECKS_RUN, quoted=QUOTED_ERROR_TEXT)
     except Exception as e:  # noqa: BLE001
-        f.add(WARN, "pdf-render",
+        f.add(BLOCKER, "pdf-render",
               f"NOT EVALUATED: the rendering checks could not read the PDF ({e}).")
         return
     by = {r["id"]: r for r in report["checks"]}
+    for k in RENDER_CHECKS_RUN:
+        # a check the report does not carry did not run either
+        by.setdefault(k, {"id": k, "result": "NOT_EVALUATED", "crashed": True, "warnings": [],
+                          "message": "the report carries no result for it"})
+    # Without an exemplar the fonts check cannot compare families, and says
+    # NOT_EVALUATED when everything it could measure here (embedding, stand-in
+    # families) is sound. That is this condition met; a crash is not.
+    fonts_measured = (by["fonts"]["result"] == "NOT_EVALUATED" and not by["fonts"].get("crashed")
+                      and "no exemplar" in by["fonts"]["message"])
+    shown = {k: v["result"] for k, v in by.items()}
+    if fonts_measured:
+        shown["fonts"] = "PASS (embedded, no stand-in; families not compared without an exemplar)"
     f.observe("pdf-render", render_checks_version=report["version"],
               pdf_pages=report["rendered"]["target_pdf"]["pages"],
-              **{k.replace("-", "_"): v["result"] for k, v in by.items()})
+              **{k.replace("-", "_"): v for k, v in shown.items()})
     for k, v in by.items():
-        if v["result"] == "NOT_EVALUATED" and k != "fonts":
-            f.add(WARN, "pdf-render", f"NOT EVALUATED: the {k} rendering check did not run. "
-                                      f"{v['message']}")
-    if by["cover-logo"]["result"] == "FAIL":
-        f.add(BLOCKER, "pdf-render", f"Cover logo: {by['cover-logo']['message']}")
+        if v["result"] not in ("PASS", "FAIL") and not (k == "fonts" and fonts_measured):
+            f.add(BLOCKER, "pdf-render",
+                  f"NOT EVALUATED: the {k} rendering check did not run. {v['message']}")
+    # No logo, the logo in other colours or away from the head of the page is
+    # a BLOCKER; a superseded logo file is a WARN (right only where the
+    # document is made to match an earlier publication that carries it).
+    logo = [(BLOCKER, by["cover-logo"]["message"])] if by["cover-logo"]["result"] == "FAIL" else []
+    logo += [(WARN, w) for w in by["cover-logo"].get("warnings") or []]
+    for severity, message in logo:
+        f.add(severity, "pdf-render", f"Cover logo: {message}")
     if by["broken-references"]["result"] == "FAIL":
         f.add(BLOCKER, "pdf-render",
               f"Failed cross-references: {by['broken-references']['message']}")
@@ -8862,13 +8890,14 @@ CONDITION_DOCS: list[dict] = [
          pulls="each rendering check's own outcome",
          compares_to="a completed measurement"),
     dict(check="pdf-render", sig="Cover logo: ", applies="all", requires="render-checks",
+         severity="BLOCKER/WARN",  # dynamic: no logo blocks, a superseded logo file warns
          condition="Page 1 of the PDF, and the HTML cover, show the OASIS logo",
          pulls="every embedded image on page 1 of the PDF and the artwork above its first line of text, rendered; the HTML's images before its first section heading",
-         compares_to="the official logo files served from docs.oasis-open.org/templates/ (OASISLogo-v3.0.png and its two predecessors), by address, by file, or as a picture"),
+         compares_to="the official logo files served from docs.oasis-open.org/templates/ (OASISLogo-v3.0.png and its two predecessors), by address, by file, or as a picture: the same shape, in the same colours, at the head of the page. A superseded logo file (one of the two predecessors) is a warning, right only where the document is made to match an earlier publication that carries it"),
     dict(check="pdf-render", sig="Failed cross-references: ", applies="all", requires="render-checks",
          condition="No failed cross-reference is printed as error text",
          pulls="the text of every PDF page and of the HTML",
-         compares_to="none of the error texts a word processor prints for a cross-reference it could not resolve (Error! Reference source not found, Error! Bookmark not defined and their relatives), except inside a passage declared with --quoted, whose text, count and reason are checked against the document"),
+         compares_to="none of the error texts a renderer prints for a reference, field or table of contents it could not make (Word's and LibreOffice's Error! Reference source not found, Error! Bookmark not defined, Error! No table of contents entries found and their relatives, in English, German and French; LaTeX's ?? after Section, Figure or Table; pandoc's [?]), anywhere on a page, footer included, except inside a passage declared with --quoted, whose text, count and reason are checked against the document"),
     dict(check="pdf-render", sig="Page size: ", applies="all", requires="render-checks",
          condition="Every PDF page is A4 or US Letter, one size throughout",
          pulls="the size of every PDF page",

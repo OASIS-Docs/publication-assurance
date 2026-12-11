@@ -189,11 +189,14 @@ runs:
       run: sudo apt-get install -y fonts-liberation2 || echo "fonts-liberation2 unavailable; the report PDF may fall back to another font"
 
     # The rendering checks (pdf-render: cover logo, error text, page size,
-    # footer, fonts) open the PDF with PyMuPDF and Pillow. Non-fatal: without
-    # them pub-check reports those checks NOT EVALUATED, never as passed.
+    # footer, fonts) open the PDF with PyMuPDF and Pillow. Fatal: without them
+    # no PDF is looked at, pub-check reports the class NOT EVALUATED as a
+    # blocker, and the step would fail later with a less plain message.
     - name: Install PyMuPDF and Pillow (rendering checks)
       shell: bash
-      run: python3 -m pip install --quiet pymupdf pillow || echo "::warning::PyMuPDF or Pillow could not be installed; the rendering checks will report NOT EVALUATED"
+      run: |
+        python3 -m pip install --quiet pymupdf pillow
+        python3 -c "import pymupdf, PIL"
 
     - name: Run the OASIS publication checks
       id: pubcheck
