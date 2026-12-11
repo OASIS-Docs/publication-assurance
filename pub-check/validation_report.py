@@ -115,6 +115,8 @@ def not_applicable(c: dict, observed: dict, has_md: bool, formats: str) -> str |
         return "NA: no PDF in the package, so there is nothing to read"
     if req == "pdftotext" and "pdf-sync" not in observed and "pdf-cover" not in observed:
         return "NA: pdftotext (poppler) unavailable on this runner"
+    if req == "render-checks" and "pdf" not in {t.strip() for t in formats.split(",")}:
+        return "NA: no PDF in the package, so there is nothing to render"
     if req == "pdffonts" and "pdf-fonts" not in observed:
         return "NA: pdffonts unavailable or the package declares no font authority"
     return None

@@ -26,7 +26,43 @@ Each version is anchored by a git tag on this repository.
 
 ## Unreleased
 
-Nothing yet.
+MINOR (v1.18.0): a new check class, `pdf-render`, and the tool behind it,
+`render/render_checks.py`. 194 conditions in 63 classes (was 186 in 62).
+
+Both published stages of OpenDocument v1.4 Errata 01 (CSD01 on 19 November
+2026, Approved Errata on 11 December 2026) had no OASIS logo on the PDF cover,
+black cover labels and a narrow left margin, and both audits said PASS: every
+check read the package's text, and the text was sound.
+
+- `render/render_checks.py` opens a PDF, renders page 1 and measures six
+  things: `cover-logo` (the OASIS logo on page 1 of the PDF and on the HTML
+  cover, compared as a picture with the official logo files), `broken-references`
+  (no "Error! Reference source not found" or its relatives), `page-size`,
+  `footer` (the copyright line and the page's own number on every page),
+  `fonts` and `cover-layout` (page 1 beside the page 1 of an exemplar: the
+  previous OASIS Standard of the same work, never the TC's own earlier stage).
+  It reads files or https addresses, and its JSON report records the address,
+  date and SHA-256 of what it read. A check that could not run says NOT
+  EVALUATED, which is not a pass. An exemplar made with another tool (CSAF
+  v2.0 from wkhtmltopdf, CSAF v2.1 from Typst) is not compared for fonts and
+  cover layout: those report NOT COMPARABLE, also not a pass, until an
+  exemplar from the same tool is named or the audit record declares the
+  change. A font family the document's own stylesheet names is not a stand-in.
+- `pdf-render` (8 conditions): pub-check runs the five checks that need no
+  exemplar on every PDF. A missing logo, error text, a wrong page size and a
+  missing footer are BLOCKERs; a stand-in font is a WARN to settle against the
+  exemplar. Without PyMuPDF and Pillow the class reports NOT EVALUATED. The
+  action and the reusable workflow now install both.
+- Error text a document quotes on purpose is declared, not waved through. That
+  Errata quotes the failed references of the OASIS Standard it corrects
+  (seventeen error texts on page 8). `--quoted FILE` (both tools) names each
+  quoting passage with its count and reason; the check requires each passage
+  to be in the PDF and the HTML exactly once, to hold exactly that count, and
+  every error text in the document to sit inside one. Undeclared error text,
+  or one more than declared, is still a blocker.
+- Fixtures: the Errata as published on 11 December 2026 and the cover of the
+  OpenDocument v1.4 OASIS Standard, Part 1. CI installs PyMuPDF and fails,
+  where it used to skip, if the rendering tests cannot run.
 
 ## v1.17.2 - 2026-11-06
 

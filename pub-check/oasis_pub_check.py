@@ -2188,6 +2188,82 @@ def check_pdf_cover(pdf_path: str, title: str, f: Findings) -> None:
               "CI runner path (/home/runner/) leaked into the rendered PDF text.")
 
 
+# The file named with --quoted: the passages of a document that quote
+# failed-reference error text on purpose (render/render_checks.py checks each
+# against the text). None: nothing is declared, and any such text is a blocker.
+QUOTED_ERROR_TEXT: str | None = None
+
+
+def _load_render_checks():
+    """render/render_checks.py beside this directory, loaded by path. Returns
+    (module, "") or (None, why): pub-check itself needs only the standard
+    library, the rendering checks need PyMuPDF and Pillow, and a copy of this
+    file on its own has no render/ directory beside it."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "render", "render_checks.py")
+    if not os.path.isfile(path):
+        return None, "render/render_checks.py is not beside pub-check/"
+    import importlib.util
+    try:
+        spec = importlib.util.spec_from_file_location("oasis_render_checks", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except Exception as e:  # noqa: BLE001
+        return None, f"render_checks.py did not load: {e}"
+    if module.DEPENDENCIES_MISSING:
+        return None, f"PyMuPDF and Pillow are not installed ({module.DEPENDENCIES_MISSING})"
+    return module, ""
+
+
+def check_pdf_render(pdf_path: str, html_path: str | None, f: Findings) -> None:
+    """What the PDF looks like, which no text check can see: the OASIS logo on
+    page 1 (and on the HTML cover), failed cross-references printed as error
+    text, the page size, the footer on every page, and stand-in fonts.
+    Both published stages of OpenDocument v1.4 Errata 01 had no logo on the
+    PDF cover in late 2026, and every check here was green. That Errata also
+    quotes "Error: Reference source not found" on purpose, as the published
+    wording it corrects: such a passage is declared with --quoted, and the
+    declaration is checked against the text. The measuring is render/render_checks.py's;
+    its two comparisons with an exemplar (fonts, cover layout) are run from
+    that tool, which is given the exemplar. A rendering check that did not run
+    says NOT EVALUATED: it is never counted as a pass."""
+    rc, why = _load_render_checks()
+    if rc is None:
+        f.add(WARN, "pdf-render",
+              f"NOT EVALUATED: the rendering checks did not run ({why}). The PDF's cover "
+              f"logo, cross-references, page size, footer and fonts were not looked at; run "
+              f"render/render_checks.py on the PDF before relying on this result.")
+        return
+    try:
+        report = rc.run_checks(pdf_path, html_path, None,
+                               only=("cover-logo", "broken-references", "page-size",
+                                     "footer", "fonts"), quoted=QUOTED_ERROR_TEXT)
+    except Exception as e:  # noqa: BLE001
+        f.add(WARN, "pdf-render",
+              f"NOT EVALUATED: the rendering checks could not read the PDF ({e}).")
+        return
+    by = {r["id"]: r for r in report["checks"]}
+    f.observe("pdf-render", render_checks_version=report["version"],
+              pdf_pages=report["rendered"]["target_pdf"]["pages"],
+              **{k.replace("-", "_"): v["result"] for k, v in by.items()})
+    for k, v in by.items():
+        if v["result"] == "NOT_EVALUATED" and k != "fonts":
+            f.add(WARN, "pdf-render", f"NOT EVALUATED: the {k} rendering check did not run. "
+                                      f"{v['message']}")
+    if by["cover-logo"]["result"] == "FAIL":
+        f.add(BLOCKER, "pdf-render", f"Cover logo: {by['cover-logo']['message']}")
+    if by["broken-references"]["result"] == "FAIL":
+        f.add(BLOCKER, "pdf-render",
+              f"Failed cross-references: {by['broken-references']['message']}")
+    if by["page-size"]["result"] == "FAIL":
+        f.add(BLOCKER, "pdf-render", f"Page size: {by['page-size']['message']}")
+    if by["footer"]["result"] == "FAIL":
+        f.add(BLOCKER, "pdf-render", f"Page footer: {by['footer']['message']}")
+    if by["fonts"]["result"] == "FAIL":
+        f.add(WARN, "pdf-render", f"PDF fonts: {by['fonts']['message']} Compare with the "
+                                  f"work's OASIS Standard: render/render_checks.py --exemplar.")
+
+
 def check_schemas(stage_dir: str, base_this_stage: str, version: str, stage: str,
                   f: Findings) -> None:
     # $id convention: schemas identify at the version root (latest), not the stage path
@@ -8251,6 +8327,7 @@ def _check_document(stage_dir: str, doc_dir: str, items: dict[str, str], version
         check_pdf_fonts(doc_dir, items["pdf"], html_text, f)
         check_pdf_legibility(items["pdf"], doc_dir, html_text, f)
         check_pdf_toc_pages(items["pdf"], f)
+        check_pdf_render(items["pdf"], items.get("html"), f)
 
     # ---- source add-ons ---------------------------------------------------
     if md_text:
@@ -8771,6 +8848,39 @@ CONDITION_DOCS: list[dict] = [
          condition="The PDF's embedded fonts are declared by the package's own CSS",
          pulls="the font base names embedded in the PDF (pdffonts)",
          compares_to="the font families declared in the package's HTML/CSS (its own typography authority)"),
+    # pdf-render
+    dict(check="pdf-render", sig="NOT EVALUATED: the rendering checks did not run", applies="all", requires="render-checks",
+         condition="The rendering checks run on the PDF",
+         pulls="render/render_checks.py beside pub-check/, with PyMuPDF and Pillow",
+         compares_to="a run that measured the PDF; a rendering check that did not run is reported, never counted as a pass"),
+    dict(check="pdf-render", sig="NOT EVALUATED: the rendering checks could not read the PDF", applies="all", requires="render-checks",
+         condition="The rendering checks can open the PDF",
+         pulls="the outcome of opening the PDF and its HTML",
+         compares_to="a clean read"),
+    dict(check="pdf-render", sig="rendering check did not run", applies="all", requires="render-checks",
+         condition="Each rendering check completes",
+         pulls="each rendering check's own outcome",
+         compares_to="a completed measurement"),
+    dict(check="pdf-render", sig="Cover logo: ", applies="all", requires="render-checks",
+         condition="Page 1 of the PDF, and the HTML cover, show the OASIS logo",
+         pulls="every embedded image on page 1 of the PDF and the artwork above its first line of text, rendered; the HTML's images before its first section heading",
+         compares_to="the official logo files served from docs.oasis-open.org/templates/ (OASISLogo-v3.0.png and its two predecessors), by address, by file, or as a picture"),
+    dict(check="pdf-render", sig="Failed cross-references: ", applies="all", requires="render-checks",
+         condition="No failed cross-reference is printed as error text",
+         pulls="the text of every PDF page and of the HTML",
+         compares_to="none of the error texts a word processor prints for a cross-reference it could not resolve (Error! Reference source not found, Error! Bookmark not defined and their relatives), except inside a passage declared with --quoted, whose text, count and reason are checked against the document"),
+    dict(check="pdf-render", sig="Page size: ", applies="all", requires="render-checks",
+         condition="Every PDF page is A4 or US Letter, one size throughout",
+         pulls="the size of every PDF page",
+         compares_to="A4 (595 by 842 points) or US Letter (612 by 792 points), either way up, the same for every page"),
+    dict(check="pdf-render", sig="Page footer: ", applies="all", requires="render-checks",
+         condition="Every PDF page carries the OASIS footer",
+         pulls="the text in the bottom of every PDF page",
+         compares_to="the OASIS copyright line and the page's own number (Page x of y, y being the page count)"),
+    dict(check="pdf-render", sig="PDF fonts: ", applies="all", requires="render-checks",
+         condition="Every font is embedded and none is a stand-in",
+         pulls="the fonts the PDF uses and whether each is embedded",
+         compares_to="no unembedded font, and no stand-in family (Liberation, DejaVu, Nimbus and the like), which shows the PDF was made on a machine without the document's own fonts"),
     # pdf-legibility
     dict(check="pdf-legibility", sig="pdftotext -bbox failed", applies="all", requires="pdftotext",
          condition="pdftotext -bbox executes against the PDF",
@@ -9109,7 +9219,18 @@ def main() -> int:
     ap.add_argument("--list-checks", action="store_true",
                     help="print every check class with its individual-condition count "
                          "(AST-derived from this file; the source of the advertised numbers)")
+    ap.add_argument("--quoted", metavar="FILE",
+                    help="a JSON file declaring each passage that quotes failed-reference "
+                         "error text on purpose (an Errata showing the published wording it "
+                         "corrects): a list of {passage, count, reason}, or the audit record "
+                         "holding it as quoted_error_text. Each is checked against the text; "
+                         "error text outside a declared passage is still a blocker")
     args = ap.parse_args()
+    if args.quoted:
+        if not os.path.isfile(args.quoted):
+            ap.error(f"--quoted {args.quoted} is not a file")
+        global QUOTED_ERROR_TEXT
+        QUOTED_ERROR_TEXT = os.path.abspath(args.quoted)
 
     if args.list_checks:
         return list_checks()

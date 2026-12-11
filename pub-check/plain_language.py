@@ -167,6 +167,12 @@ PLAIN: dict[str, tuple[str, str]] = {
         "The PDF uses fonts that the document's stylesheet does not ask for.",
         "Build the PDF from the document's own HTML and stylesheet, or confirm the different fonts "
         "are intended."),
+    "pdf-render": (
+        "The PDF does not look as an OASIS publication should: the cover has no OASIS logo, a "
+        "cross-reference is printed as an error message, a page is the wrong size, a page has no "
+        "footer, or the fonts are stand-ins.",
+        "Make the PDF again from the source on a machine that has the document's fonts, then look "
+        "at page 1 and at the pages the finding names."),
     "pdf-legibility": (
         "Text in the PDF is printed noticeably smaller than the document's normal body text.",
         "Make the small text (often code or tables) larger in the stylesheet, or reduce what has "

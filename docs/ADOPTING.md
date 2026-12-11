@@ -11,7 +11,7 @@ Author: Michael Coletta, Technical Advisor to OASIS Open.
 Before a TC Specification is published to `docs.oasis-open.org`, it is run
 through the OASIS publication checks (`oasis-pub-check`). This guide adds
 those checks to a TC's own GitHub repository, so every push validates the
-draft against the same 186 conditions applied at submission, and each run
+draft against the same 194 conditions applied at submission, and each run
 publishes a Validation Report you can open in a browser.
 
 | Section | Read it when |
@@ -204,7 +204,7 @@ against the file it names. A `.zip` target gets no file locations.
 ## The Validation Report
 
 It is the report OASIS staff produce at intake, from the same code. It has
-a header, a table of the 62 check classes and a table of all 186
+a header, a table of the 63 check classes and a table of all 194
 conditions. The job summary shows the same two tables with the findings list
 above them; the list ends with the verdict in a second form,
 `N blocker(s), M warning(s) -> NOT PUBLISHABLE`. The header lines described
@@ -213,7 +213,7 @@ below are in the report files.
 ### Verdict
 
 The header block states the target, the date, the tool, the coverage
-(186 conditions in 62 classes, all run), the blocker count and the checks'
+(194 conditions in 63 classes, all run), the blocker count and the checks'
 exit code, then one **Result** line:
 
 - `PUBLICATION-READY: zero blockers.` with exit code `0`. Warnings may remain.
@@ -224,7 +224,7 @@ almost always because the `target` path is wrong.
 
 ### Check class table
 
-One row for each of the 62 check classes, whether or not the class raised
+One row for each of the 63 check classes, whether or not the class raised
 anything, plus a row for any finding that belongs to no registered class (its
 condition count reads 0). Each row gives the class result, the number of
 individual conditions inside the class, and up to five findings in full.
@@ -248,7 +248,7 @@ beside it that says what was found and, where the check knows, where.
 
 ### Condition table
 
-One row per condition, 186 rows. Each row gives:
+One row per condition, 194 rows. Each row gives:
 
 | Column | Content |
 |---|---|

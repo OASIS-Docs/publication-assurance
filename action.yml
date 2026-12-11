@@ -73,7 +73,7 @@ inputs:
     description: "Stage directory or package .zip to check, relative to the calling repo's checkout (e.g. work/v1.0/csd01 or dist/mytc-v1.0-csd01.zip)."
     required: true
   args:
-    description: "Extra flags passed through to oasis_pub_check.py (e.g. '--emit-manifest', which needs a stage directory as the target, not a .zip). The action always writes the --json report itself; '--json' here also turns pubcheck-report.txt into JSON."
+    description: "Extra flags passed through to oasis_pub_check.py (e.g. '--emit-manifest', which needs a stage directory as the target, not a .zip; or '--quoted FILE', the declaration of error text a document quotes on purpose, see render/README.md). The action always writes the --json report itself; '--json' here also turns pubcheck-report.txt into JSON."
     required: false
     default: ""
   python-version:
@@ -187,6 +187,13 @@ runs:
       if: inputs.install-poppler == 'true' && runner.os == 'Linux'
       shell: bash
       run: sudo apt-get install -y fonts-liberation2 || echo "fonts-liberation2 unavailable; the report PDF may fall back to another font"
+
+    # The rendering checks (pdf-render: cover logo, error text, page size,
+    # footer, fonts) open the PDF with PyMuPDF and Pillow. Non-fatal: without
+    # them pub-check reports those checks NOT EVALUATED, never as passed.
+    - name: Install PyMuPDF and Pillow (rendering checks)
+      shell: bash
+      run: python3 -m pip install --quiet pymupdf pillow || echo "::warning::PyMuPDF or Pillow could not be installed; the rendering checks will report NOT EVALUATED"
 
     - name: Run the OASIS publication checks
       id: pubcheck

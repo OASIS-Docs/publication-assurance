@@ -102,7 +102,7 @@ AREAS = {
         "fence-collapse", "html-residue", "html-title", "residue"],
     "Rendering and sync": [
         "date-sync", "generator", "html-code-sync", "image-policy", "logo", "pdf-cover",
-        "pdf-fonts", "pdf-legibility", "pdf-sync", "pdf-toc-pages", "template-css", "vml-fallback"],
+        "pdf-fonts", "pdf-legibility", "pdf-render", "pdf-sync", "pdf-toc-pages", "template-css", "vml-fallback"],
     "Template and policy": [
         "comment-resolution-log", "conformance-structure",
         "public-review-metadata", "ref-rfc", "references-split",
@@ -142,6 +142,7 @@ CLASS_DESCRIPTIONS = {
     "package-refs": "Files the document cites under its own stage path must be included in the package.",
     "pdf-cover": "The rendered PDF cover must carry the title exactly once and no CI paths.",
     "pdf-fonts": "PDF embedded fonts are compared against the package's own CSS as typography authority.",
+    "pdf-render": "The PDF is opened and measured: the OASIS logo on page 1, no failed cross-reference text outside a declared quotation, one page size, the footer on every page, no stand-in fonts.",
     "pdf-legibility": "PDF body text size is measured against the body size the package's stylesheet declares.",
     "pdf-toc-pages": "The PDF's table of contents gives page numbers, and each number is the page its heading is printed on.",
     "html-code-sync": "Every fenced code block of the Markdown source is published in the HTML unchanged, tabs and indentation included.",

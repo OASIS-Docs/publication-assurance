@@ -64,7 +64,7 @@ TABLE_LIMIT = 30          # rows per table in the step summary and the pull requ
 COMMENT_LIMIT = 60_000    # GitHub refuses a comment body over 65,536 characters
 MARKER = "<!-- oasis-publication-checks: {slot} -->"
 STATE = re.compile(r"<!-- oasis-publication-checks-state: ([A-Za-z0-9+/=]*) -->")
-PDF_CLASSES = {"pdf-cover", "pdf-fonts", "pdf-legibility", "pdf-sync", "pdf-toc-pages", "generator"}
+PDF_CLASSES = {"pdf-cover", "pdf-fonts", "pdf-legibility", "pdf-render", "pdf-sync", "pdf-toc-pages", "generator"}
 LINE_IN_MESSAGE = re.compile(r"\b(markdown|html)\s+lines?\s+\(?(\d+)", re.I)   # a list: its first line
 JSON_POSITION = re.compile(r"\bline (\d+) column \d+")
 LINE_AT_START = re.compile(r"^Line (\d+): ")   # the Markdown checks' own form (md-links, fence-collapse)

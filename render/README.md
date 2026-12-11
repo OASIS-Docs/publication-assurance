@@ -126,6 +126,97 @@ that are not on the page for 21 of 36 pairs, and its "difference" on the
 planted pair described text that is not on the page. A grader that counted any
 difference as a catch passed it.
 
+## render_checks.py
+
+The text checks read a package's words. A cover with no OASIS logo, a page of
+the wrong size and a missing footer all have sound text, so the text checks
+pass them. OpenDocument v1.4 Errata 01 was published in both of its stages
+(CSD01 on 19 November 2026, Approved Errata on 11 December 2026) with no logo
+on the PDF cover, and both audits said PASS. `render_checks.py` opens the PDF,
+renders page 1 and measures what a reader sees.
+
+```bash
+python3 render/render_checks.py TARGET.pdf --html TARGET.html \
+        --exemplar PREVIOUS-OASIS-STANDARD.pdf \
+        --out report.json --pair-png cover-pair.png
+# exit 0: every check passed | 1: a check failed | 2: a check was not evaluated
+#      3: the exemplar was made with another tool | 5: bad invocation
+```
+
+`TARGET`, `--html` and `--exemplar` each take a file or an `https` address. An
+address is fetched fresh, and the report records it with its Last-Modified
+date and the SHA-256 of what was read, so a report made after publication
+shows it measured the files readers get.
+
+| Check | What fails it |
+|---|---|
+| `cover-logo` | Page 1 of the PDF, or the HTML cover, does not show the OASIS logo (compared as a picture with the logo files served from docs.oasis-open.org/templates/). An Open Project's own logo is accepted when named with `--logo FILE` |
+| `broken-references` | "Error! Reference source not found" or one of its relatives is printed in the PDF or the HTML, outside a declared quotation (below) |
+| `page-size` | A page that is neither A4 nor US Letter, mixed sizes, or a size that differs from the exemplar's |
+| `footer` | A page with no copyright line, or without its own page number |
+| `fonts` | A font that is not embedded; a stand-in font (Liberation, DejaVu and the like) the exemplar does not also embed; a body or title family that differs from the exemplar's |
+| `cover-layout` | Page 1 beside the exemplar's page 1: no logo where the exemplar has one, another title size or colour, another cover-label colour, another left margin |
+
+The exemplar is the previous OASIS Standard of the same work, never the TC's
+own earlier stage: an earlier stage with the same fault agrees with the fault.
+Without `--exemplar`, `fonts` and `cover-layout` report NOT EVALUATED, which is
+not a pass.
+
+An exemplar made with another tool cannot say what this PDF's fonts, cover and
+page size should be: CSAF v2.0, the OASIS Standard, came from wkhtmltopdf and
+CSAF v2.1 comes from Typst. The tool reads each PDF's own Creator and Producer.
+When they name different tools, `fonts` and `cover-layout` report NOT
+COMPARABLE and the page size is not held to the exemplar's; that is not a pass
+either (exit 3). Name an OASIS Standard made with the same tool, or have the
+publication's audit record declare the change of tool. What needs no exemplar
+still runs and still fails: the logo, a font that is not embedded, the footer,
+a page that is neither A4 nor US Letter.
+
+A stand-in font is a family such as Liberation or DejaVu that a renderer puts
+in when the machine lacks the font the document asks for. A family the
+document's own stylesheet names is not a stand-in: the OASIS Markdown styles
+ask for LiberationSans.
+
+### Error text a document quotes on purpose
+
+An Errata that corrects failed references shows the published wording, error
+text included. ODF v1.4 Errata 01 does: correction 2.7 quotes section 17.26 of
+Part 3 as the OASIS Standard printed it, sixteen failed references and all.
+That is content, not a fault, and it is allowed only when it is declared:
+
+```json
+{"quoted_error_text": [
+  {"passage": "The <style:background-fill> element has the following attributes: draw:fill Error: Reference source not found, ...",
+   "count": 16,
+   "reason": "correction 2.7 quotes section 17.26 of Part 3 as the OASIS Standard published it"}
+]}
+```
+
+```bash
+python3 render/render_checks.py TARGET.pdf --html TARGET.html --exemplar OS.pdf --quoted declaration.json
+python3 pub-check/oasis_pub_check.py STAGE-DIR --quoted declaration.json
+```
+
+The file is a list of such entries, or any JSON object holding the list as
+`quoted_error_text` (the publication's audit record is one). The check holds
+the declaration against the document: each passage must be in the PDF, and in
+the HTML, exactly once (spaces and line breaks aside); it must hold exactly
+`count` error texts; and every error text in the document must sit inside a
+declared passage. A passage that is not there, a wrong count, or one error
+text outside the declared passages fails the check. An entry may add `"file"`,
+the name of the one PDF it is about, for a package of several parts. Copy the
+passage out of the document with a script; do not retype it. The declaration
+for that Errata is the fixture
+`tests/fixtures/render_checks/OpenDocument-v1.4-errata01-quoted-error-text.json`.
+
+pub-check runs the first five checks on every PDF it reads (check class
+`pdf-render`) when PyMuPDF and Pillow are installed, and says NOT EVALUATED
+when they are not. The two comparisons with an exemplar are run from this
+tool, which is given the exemplar.
+
+What it cannot see: whether the words are right (`verify/verify_pdf.py`
+compares those), and the layout of any page after the first.
+
 ## Tests
 
 `tests/test_render.py` renders the DMLex v1.0 OS Markdown edition and checks:
