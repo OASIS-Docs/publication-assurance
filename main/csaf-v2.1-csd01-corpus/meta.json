@@ -2,12 +2,12 @@
   "folder": "main/csaf-v2.1-csd01-corpus",
   "pdf": true,
   "publication_ready": false,
-  "published": "2026-12-12 00:27:20",
-  "published_at": "2026-12-12T00:27:20.394210+00:00",
+  "published": "2026-12-12 00:44:48",
+  "published_at": "2026-12-12T00:44:48.477883+00:00",
   "ref": "main",
-  "run_url": "https://github.com/OASIS-Docs/publication-assurance/actions/runs/48905770299",
-  "source_sha": "04d4933c45ae141086eb1206d18afb4eac46852a",
+  "run_url": "https://github.com/OASIS-Docs/publication-assurance/actions/runs/48907883413",
+  "source_sha": "f5ba737032f328691ed4e030c5a10b80390f316d",
   "target": "examples/csaf/v2.1/csd01",
   "title": "CSAF v2.1 CSD01 (corpus)",
-  "verdict": "NOT publication-ready: 2 blocker(s). 51 of 61 evaluated check classes fully clean; 2 not evaluated; findings: 2 blocker, 14 warning, 6 informational."
+  "verdict": "NOT publication-ready: 2 blocker(s). 48 of 59 evaluated check classes fully clean; 4 not evaluated; findings: 2 blocker, 14 warning, 7 informational."
 }
