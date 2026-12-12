@@ -115,6 +115,8 @@ def not_applicable(c: dict, observed: dict, has_md: bool, formats: str) -> str |
         return "NA: no PDF in the package, so there is nothing to read"
     if req == "pdftotext" and "pdf-sync" not in observed and "pdf-cover" not in observed:
         return "NA: pdftotext (poppler) unavailable on this runner"
+    if req == "render-checks" and "pdf" not in {t.strip() for t in formats.split(",")}:
+        return "NA: no PDF in the package, so there is nothing to render"
     if req == "pdffonts" and "pdf-fonts" not in observed:
         return "NA: pdffonts unavailable or the package declares no font authority"
     return None
@@ -133,6 +135,38 @@ def unquoted(msg: str) -> str:
     msg = re.sub(r"https?://\S+", " ", msg)
     msg = re.sub(r"'[^']*'|\"[^\"]*\"", " ", msg)
     return re.sub(r"\S+\.[A-Za-z0-9]{1,5}\b", " ", msg).lower()
+
+
+# The pdf-render conditions that are one rendering check each, by the text
+# their finding starts with, and the key pub-check records that check's own
+# result under. A condition whose check did not run (the whole set, or that
+# one check) is not evaluated, whatever else was.
+RENDER_CONDITIONS = {"Cover logo: ": "cover_logo",
+                     "Failed cross-references: ": "broken_references",
+                     "Page size: ": "page_size", "Page footer: ": "footer",
+                     "PDF fonts: ": "fonts"}
+
+
+def render_not_evaluated(c: dict, observed: dict, findings: list[dict]) -> str | None:
+    """Why a rendering condition was not evaluated, or None. The rendering
+    checks record their results under observed["pdf-render"]; when that is
+    absent on a package with a PDF they did not run at all (PyMuPDF or Pillow
+    missing, an unreadable PDF), and no condition of theirs was measured.
+    When one check did not run (it crashed), its own condition was not
+    measured. Neither may read PASS."""
+    if c.get("requires") != "render-checks":
+        return None
+    said = next((f["message"] for f in findings if f["check"] == "pdf-render"
+                 and f["message"].startswith("NOT EVALUATED")), None)
+    obs = observed.get("pdf-render")
+    if not obs:
+        return ("NOT EVALUATED: the rendering checks did not run on this package"
+                + (f": {said}" if said else ""))
+    key = RENDER_CONDITIONS.get(c["sig"])
+    if key and not str(obs.get(key, "")).startswith(("PASS", "FAIL")):
+        return (f"NOT EVALUATED: the {key.replace('_', '-')} rendering check did not run "
+                f"(it reported {obs.get(key) or 'nothing'})")
+    return None
 
 
 def skipped_reason(check: str, findings: list[dict]) -> str | None:
@@ -179,6 +213,8 @@ def condition_rows(data: dict) -> list[dict]:
             pulled = " | ".join(shown)
         elif na or skipped_reason(c["check"], findings):
             result, pulled = "NA", na or skipped_reason(c["check"], findings)
+        elif render_not_evaluated(c, observed, findings):
+            result, pulled = "NA", render_not_evaluated(c, observed, findings)
         else:
             result = "PASS"
             obs = observed.get(c["check"], {})

@@ -26,7 +26,141 @@ Each version is anchored by a git tag on this repository.
 
 ## Unreleased
 
-Nothing yet.
+MINOR (v1.18.0): a new check class, `pdf-render`, and the tool behind it,
+`render/render_checks.py`. 194 conditions in 63 classes (was 186 in 62).
+
+Both published stages of OpenDocument v1.4 Errata 01 (CSD01 on 19 November
+2026, Approved Errata on 11 December 2026) had no OASIS logo on the PDF cover,
+black cover labels and a narrow left margin, and both audits said PASS: every
+check read the package's text, and the text was sound.
+
+- `render/render_checks.py` opens a PDF, renders page 1 and measures six
+  things: `cover-logo` (the OASIS logo on page 1 of the PDF and on the HTML
+  cover, compared as a picture with the official logo files), `broken-references`
+  (no "Error! Reference source not found" or its relatives), `page-size`,
+  `footer` (the copyright line and the page's own number on every page),
+  `fonts` and `cover-layout` (page 1 beside the page 1 of an exemplar: the
+  previous OASIS Standard of the same work, never the TC's own earlier stage).
+  It reads files or https addresses, and its JSON report records the address,
+  date and SHA-256 of what it read. A check that could not run says NOT
+  EVALUATED, which is not a pass. An exemplar made with another tool (CSAF
+  v2.0 from wkhtmltopdf, CSAF v2.1 from Typst) is not compared for fonts and
+  cover layout: those report NOT COMPARABLE, also not a pass, until an
+  exemplar from the same tool is named or the audit record declares the
+  change. A font family the document's own stylesheet names is not a stand-in.
+- `pdf-render` (8 conditions): pub-check runs the five checks that need no
+  exemplar on every PDF. A missing logo, error text, a wrong page size and a
+  missing footer are BLOCKERs; a stand-in font is a WARN to settle against the
+  exemplar. Without PyMuPDF and Pillow the class reports NOT EVALUATED, and
+  that is a BLOCKER: a package whose PDF nobody looked at does not read as
+  publishable anywhere. The same holds for a PDF that cannot be opened and for
+  one rendering check that crashes. In the Validation Report every condition
+  that was not measured reads NA with "NOT EVALUATED", never PASS. The action,
+  the reusable workflow and the manifest workflow install both packages and
+  fail if they do not install.
+- Error text a document quotes on purpose is declared, not waved through. That
+  Errata quotes the failed references of the OASIS Standard it corrects
+  (seventeen error texts on page 8). `--quoted FILE` (both tools) names each
+  quoting passage with its count and reason; the check requires each passage
+  to be in the PDF and the HTML exactly once, to hold exactly that count, and
+  every error text in the document to sit inside one. Undeclared error text,
+  or one more than declared, is still a blocker.
+- Fixtures: the Errata as published on 11 December 2026 and the cover of the
+  OpenDocument v1.4 OASIS Standard, Part 1. CI installs PyMuPDF and fails,
+  where it used to skip, if the rendering tests cannot run.
+
+Changes after the adversarial review of 11 December 2026, which returned FAIL
+on the first build of these checks (pull request #108):
+
+- A rendering check that did not run is a BLOCKER, and its Validation Report
+  rows read NA, not PASS (above). Before, PyMuPDF missing gave 0 blockers and
+  PASS for the logo, the cross-references, the page size, the footer and the
+  fonts on a PDF with no logo.
+- `broken-references` with `--quoted`: error text in the foot of a page (the
+  bottom 11 per cent, where a Word STYLEREF field in a footer prints it) is
+  counted and is outside every declared passage. Before, the declared path
+  read only the body of each page, and one "Error! Bookmark not defined." at
+  the foot of the Errata's page 3 passed as "17 error texts, every one
+  declared" while 18 were found.
+- `cover-logo` compares colour as well as shape. The official v3.0 logo with
+  its colour channels swapped, or in greyscale, has the logo's shape and is
+  not the logo. The measure is the ink colour of the picture against the
+  official file's; the logo on 45 live covers is 7 to 15 away in RGB, the
+  swapped logo 77, and the limit is 40. An SVG logo's gradients are painted
+  with their first colour before it is measured, because MuPDF paints them
+  black.
+- `cover-logo` requires the logo at the head of page 1 (its centre in the top
+  40 per cent of the page), and `cover-layout` compares the logo's place with
+  the exemplar's (left edge and centre, as shares of the page, within 8 per
+  cent). Before, the logo at the foot of page 1 passed both.
+- A superseded logo file (`OASISLogo-v2.0.jpg`, `OASISLogo.jpg`) on the cover
+  is a warning, in the tool's report (`warnings`) and as a pub-check WARN. A
+  warning, not a blocker: all 47 live publications swept (2024 to 2026) carry
+  `OASISLogo-v3.0.png`, so a new publication with an old logo is worth saying;
+  but OASIS Standards from before 2021 carry the older two (MQTT v5.0, SARIF
+  v2.1.0, OpenC2 v1.0, XLIFF v2.1), and an Errata is made to look like the
+  standard it corrects, so the old logo can be the right one.
+- `broken-references` knows more error texts: Word's "No table of contents
+  entries found", "No table of figures entries found", "Main Document Only",
+  "Filename not specified", "Not a valid result for table" and others of the
+  family; Word's and LibreOffice's German and French forms ("Fehler!
+  Verweisquelle konnte nicht gefunden werden.", "Erreur ! Source du renvoi
+  introuvable." and their relatives); LaTeX's "??" after Section, Figure,
+  Table and the like; and "[?]" standing alone where a citation should be.
+  "a ?? b" in code, "[?]+" in a pattern and "items[?]" are not taken for
+  error text.
+- The Gate change review reads the review's stated verdict: a section saying
+  `Verdict: FAIL` (or anything but PASS) is refused whatever tests it names.
+  `render/*.py` is now a gated path beside `pub-check/*.py`.
+
+Changes after the second adversarial review of 11 December 2026, which
+returned FAIL on the fixes above:
+
+- `--logo` can no longer stand in for the OASIS logo. A logo given with
+  `--logo` is keyed `extra:<its name>`, one named like an official logo file
+  (`OASISLogo-v3.0.png`) is refused, and on a tie the official file wins. The
+  report lists every reference logo with its kind (official or extra), path
+  and SHA-256 (`logo_files`), says which kind the cover matched
+  (`pdf_logo_match`, and `match` for the HTML), and records the arguments it
+  was run with (`arguments`). Before, some other picture saved as
+  `OASISLogo-v3.0.png` and given with `--logo` replaced the official file, and
+  a cover with no OASIS logo passed all six checks.
+- The Gate change review requires exactly one `Verdict:` line in the review
+  section, and that verdict PASS. Before, a section with its FAIL line deleted
+  passed on its test ids alone.
+- In the audit record tool (`oasis-deploy/audit_report.py`, outside this
+  repository): validate runs the rendering checks again on the package's own
+  PDF and HTML at `package.commit` and refuses PASS unless every result
+  matches the report; a cover matched by a `--logo` file needs the record to
+  declare the Open Project logo by reason and SHA-256; the exemplar must be an
+  OASIS Standard read from docs.oasis-open.org (a local copy is tied to its
+  address and its bytes compared); a package HTML must have had its cover
+  checked; and the rule applies to every record not committed before
+  11 December 2026.
+
+### Known gaps
+
+The reviews named these, and they are not built.
+
+- Error text a document quotes on purpose is declared with a reason, and
+  nothing checks the reason. A genuine failed reference declared as a
+  quotation passes; only a person reading the declaration in the audit record
+  catches it.
+
+A rendering check does not yet look at:
+
+- the footer's document identifier, stage name and date (a footer left at
+  csd01 on a cs01 passes);
+- running headers;
+- any page after the first for layout: a blank page, text running off the
+  page, a missing picture, a table wider than the page;
+- PDF bookmarks, internal link targets and the title in the metadata;
+- tagging (accessibility structure);
+- the title, stage and date on the cover against the HTML;
+- error text inside an HTML attribute (a tooltip);
+- the Liberation Sans warning on Word-made publications whose template names
+  that font (SARIF v2.1.0, TAXII v2.1): it fires as a WARN and is settled
+  against the exemplar.
 
 ## v1.17.2 - 2026-11-06
 

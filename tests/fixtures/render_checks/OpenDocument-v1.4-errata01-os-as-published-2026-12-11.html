@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.14" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Open Document Format for Office Applications (OpenDocument) Version 1.4 Errata 01</title>
+  <meta name="agent:instructions" content="Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown."><meta name="agent:endpoint" content="https://docs.oasis-open.org/.well-known/search?q={query}"><meta name="agent:method" content="GET"><meta name="agent:documentation" content="https://developers.cloudflare.com/ai-search/how-to/search-for-agents/"><style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
+  <style>
+body{font-family:Arial,Helvetica,sans-serif;font-size:10pt;line-height:1.4;max-width:52em;margin:2em auto;padding:0 1em;color:#000}
+h1.title{color:#446CAA;font-size:18pt;font-weight:bold;margin:.6em 0}div[data-custom-style=Subtitle]{color:#446CAA;font-size:14pt;font-weight:bold;margin:.3em 0}
+h1{color:#446CAA;font-size:14pt;margin-top:1.6em}h2{color:#446CAA;font-size:12pt}
+a{color:#0000ee}blockquote{margin:.5em 0 .5em 1.5em;padding:.3em .8em;background:#f3f3f3;font-family:'Courier New',monospace;font-size:9.5pt}
+table{border-collapse:collapse;margin:.6em 0}th,td{border:1px solid #999;padding:.2em .6em;text-align:left}th{background:#e8eef7}
+img.logo{width:203px;height:54px}hr{border:0;border-top:1px solid #446CAA}
+</style>
+  
+</head>
+<body>
+<p><img class="logo" src="https://docs.oasis-open.org/templates/OASISLogo-v3.0.png" alt="OASIS logo"></p><hr>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#notices" id="toc-notices">Notices</a></li>
+<li><a href="#introduction" id="toc-introduction">1 Introduction</a>
+<ul>
+<li><a href="#purpose" id="toc-purpose">1.1 Purpose</a></li>
+<li><a href="#how-the-corrections-apply" id="toc-how-the-corrections-apply">1.2 How the corrections apply</a></li>
+</ul></li>
+<li><a href="#corrections" id="toc-corrections">2 Corrections</a>
+<ul>
+<li><a href="#part-2-packages-normative-references-zip" id="toc-part-2-packages-normative-references-zip">2.1 Part 2: Packages, Normative References, [ZIP]</a></li>
+<li><a href="#part-3-opendocument-schema-normative-references-dcmi" id="toc-part-3-opendocument-schema-normative-references-dcmi">2.2 Part 3: OpenDocument Schema, Normative References, [DCMI]</a></li>
+<li><a href="#part-3-opendocument-schema-normative-references-xml1.0" id="toc-part-3-opendocument-schema-normative-references-xml1.0">2.3 Part 3: OpenDocument Schema, Normative References, [XML1.0]</a></li>
+<li><a href="#part-4-recalculated-formula-openformula-format-table-of-contents" id="toc-part-4-recalculated-formula-openformula-format-table-of-contents">2.4 Part 4: Recalculated Formula (OpenFormula) Format, Table of Contents</a></li>
+<li><a href="#part-4-recalculated-formula-openformula-format-table-of-contents-appendix-a" id="toc-part-4-recalculated-formula-openformula-format-table-of-contents-appendix-a">2.5 Part 4: Recalculated Formula (OpenFormula) Format, Table of Contents, Appendix A</a></li>
+<li><a href="#part-2-packages-table-of-contents-appendix-d" id="toc-part-2-packages-table-of-contents-appendix-d">2.6 Part 2: Packages, Table of Contents, Appendix D</a></li>
+<li><a href="#part-3-opendocument-schema-section-17.26-stylebackground-fill" id="toc-part-3-opendocument-schema-section-17.26-stylebackground-fill">2.7 Part 3: OpenDocument Schema, section 17.26 &lt;style:background-fill&gt;</a></li>
+</ul></li>
+<li><a href="#appendix-a.-revision-history" id="toc-appendix-a.-revision-history">Appendix A. Revision History</a></li>
+</ul>
+</nav>
+<h1 class="title">Open Document Format for Office Applications (OpenDocument) Version 1.4 Errata 01</h1>
+<div data-custom-style="Subtitle">
+<p>OASIS Approved Errata</p>
+</div>
+<div data-custom-style="Subtitle">
+<p>07 December 2026</p>
+</div>
+<p><strong>This stage:</strong><br />
+<a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/os/OpenDocument-v1.4-errata01-os.odt" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/os/OpenDocument-v1.4-errata01-os.odt</a> (Authoritative)<br />
+<a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/os/OpenDocument-v1.4-errata01-os.html" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/os/OpenDocument-v1.4-errata01-os.html</a><br />
+<a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/os/OpenDocument-v1.4-errata01-os.pdf" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/os/OpenDocument-v1.4-errata01-os.pdf</a></p>
+<p><strong>Previous stage:</strong><br />
+<a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/csd01/OpenDocument-v1.4-errata01-csd01.odt" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/csd01/OpenDocument-v1.4-errata01-csd01.odt</a> (Authoritative)<br />
+<a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/csd01/OpenDocument-v1.4-errata01-csd01.html" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/csd01/OpenDocument-v1.4-errata01-csd01.html</a><br />
+<a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/csd01/OpenDocument-v1.4-errata01-csd01.pdf" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/csd01/OpenDocument-v1.4-errata01-csd01.pdf</a></p>
+<p><strong>Latest stage:</strong><br />
+<a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/OpenDocument-v1.4-errata01.odt" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/OpenDocument-v1.4-errata01.odt</a> (Authoritative)<br />
+<a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/OpenDocument-v1.4-errata01.html" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/OpenDocument-v1.4-errata01.html</a><br />
+<a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/OpenDocument-v1.4-errata01.pdf" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/OpenDocument-v1.4-errata01.pdf</a></p>
+<p><strong>Technical Committee:</strong><br />
+OASIS Open Document Format for Office Applications (OpenDocument) TC</p>
+<p><strong>Chairs:</strong><br />
+Patrick Durusau (<a href="mailto:patrick@durusau.net" class="email">patrick@durusau.net</a>), Individual<br />
+Svante Schubert (<a href="mailto:svante.schubert@gmail.com" class="email">svante.schubert@gmail.com</a>), Individual</p>
+<p><strong>Editors:</strong><br />
+Francis Cave (<a href="mailto:francis@franciscave.com" class="email">francis@franciscave.com</a>), Individual<br />
+Patrick Durusau (<a href="mailto:patrick@durusau.net" class="email">patrick@durusau.net</a>), Individual<br />
+Svante Schubert (<a href="mailto:svante.schubert@gmail.com" class="email">svante.schubert@gmail.com</a>), Individual<br />
+Michael Stahl (<a href="mailto:michael.stahl@allotropia.de" class="email">michael.stahl@allotropia.de</a>), allotropia software GmbH</p>
+<p><strong>Related work:</strong><br />
+This specification lists Errata for <em>Open Document Format for Office Applications (OpenDocument) Version 1.4</em>, OASIS Standard, 6 October 2025, a multi-part Work Product which includes:</p>
+<ul>
+<li><em>Open Document Format for Office Applications (OpenDocument) Version 1.4. Part 1: Introduction.</em> <a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/os/part1-introduction/OpenDocument-v1.4-os-part1-introduction.odt" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/os/part1-introduction/OpenDocument-v1.4-os-part1-introduction.odt</a></li>
+<li><em>Open Document Format for Office Applications (OpenDocument) Version 1.4. Part 2: Packages.</em> <a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/os/part2-packages/OpenDocument-v1.4-os-part2-packages.odt" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/os/part2-packages/OpenDocument-v1.4-os-part2-packages.odt</a></li>
+<li><em>Open Document Format for Office Applications (OpenDocument) Version 1.4. Part 3: OpenDocument Schema.</em> <a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/os/part3-schema/OpenDocument-v1.4-os-part3-schema.odt" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/os/part3-schema/OpenDocument-v1.4-os-part3-schema.odt</a></li>
+<li><em>Open Document Format for Office Applications (OpenDocument) Version 1.4. Part 4: Recalculated Formula (OpenFormula) Format.</em> <a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/os/part4-formula/OpenDocument-v1.4-os-part4-formula.odt" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/os/part4-formula/OpenDocument-v1.4-os-part4-formula.odt</a></li>
+<li>XML/RNG schemas and OWL ontologies. <a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/os/schemas/" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/os/schemas/</a></li>
+</ul>
+<p>The corrections in this document apply to Parts 2, 3 and 4 only.</p>
+<p><strong>Abstract:</strong><br />
+This document lists Errata for <em>Open Document Format for Office Applications (OpenDocument) Version 1.4</em>. It corrects two normative references in Part 2 and Part 3 that point to addresses which no longer serve the cited document, updates one normative reference in Part 3 to the current edition of XML 1.0, restores a missing entry in the Table of Contents of Part 4, corrects the Table of Contents entries for the “Changes from” appendices of Parts 2 and 4 so that they match the appendix headings, and repairs the attribute references in section 17.26 of Part 3.</p>
+<p><strong>Status:</strong><br />
+This document was last revised or approved by the OASIS Open Document Format for Office Applications (OpenDocument) TC on the above date. The level of approval is also listed above. Check the “Latest stage” location noted above for possible later revisions of this document. Any other numbered Versions and other technical work produced by the Technical Committee (TC) are listed at <a href="https://groups.oasis-open.org/communities/tc-community-home2?CommunityKey=4bf06d41-79ad-4c58-9e8e-018dc7d05da8#technical" class="uri">https://groups.oasis-open.org/communities/tc-community-home2?CommunityKey=4bf06d41-79ad-4c58-9e8e-018dc7d05da8#technical</a>.</p>
+<p>TC members should send comments on this specification to the TC’s email list. Others should send comments to the OASIS public comment list at <a href="mailto:Technical-Committee-Comments@oasis-open.org" class="email">Technical-Committee-Comments@oasis-open.org</a>.</p>
+<p>This specification is provided under the RF on Limited Terms Mode of the OASIS IPR Policy, the mode chosen when the Technical Committee was established. For information on whether any patents have been disclosed that may be essential to implementing this specification, and any offers of patent licensing terms, please refer to the Intellectual Property Rights section of the TC’s web page (<a href="https://www.oasis-open.org/committees/office/ipr.php" class="uri">https://www.oasis-open.org/committees/office/ipr.php</a>).</p>
+<p><strong>Citation format:</strong><br />
+When referencing this specification the following citation format should be used:</p>
+<p><strong>[OpenDocument-v1.4-errata01]</strong><br />
+<em>Open Document Format for Office Applications (OpenDocument) Version 1.4 Errata 01</em>. Edited by Francis Cave, Patrick Durusau, Svante Schubert and Michael Stahl. 07 December 2026. OASIS Approved Errata. <a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/os/OpenDocument-v1.4-errata01-os.html" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/os/OpenDocument-v1.4-errata01-os.html</a>. Latest stage: <a href="https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/OpenDocument-v1.4-errata01.html" class="uri">https://docs.oasis-open.org/office/OpenDocument/v1.4/errata01/OpenDocument-v1.4-errata01.html</a>.</p>
+<h1 class="unnumbered" id="notices">Notices</h1>
+<p>Copyright © OASIS Open 2026. All Rights Reserved.</p>
+<p>All capitalized terms in the following text have the meanings assigned to them in the OASIS Intellectual Property Rights Policy (the “OASIS IPR Policy”). The full Policy may be found at the OASIS website.</p>
+<p>This document and translations of it may be copied and furnished to others, and derivative works that comment on or otherwise explain it or assist in its implementation may be prepared, copied, published, and distributed, in whole or in part, without restriction of any kind, provided that the above copyright notice and this section are included on all such copies and derivative works. However, this document itself may not be modified in any way, including by removing the copyright notice or references to OASIS, except as needed for the purpose of developing any document or deliverable produced by an OASIS Technical Committee (in which case the rules applicable to copyrights, as set forth in the OASIS IPR Policy, must be followed) or as required to translate it into languages other than English.</p>
+<p>The limited permissions granted above are perpetual and will not be revoked by OASIS or its successors or assigns.</p>
+<p>This document and the information contained herein is provided on an “AS IS” basis and OASIS DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY OWNERSHIP RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.</p>
+<p>As stated in the OASIS IPR Policy, the following three paragraphs in brackets apply to OASIS Standards Final Deliverable documents (Committee Specification, OASIS Standard, or Approved Errata).</p>
+<p>[OASIS requests that any OASIS Party or any other party that believes it has patent claims that would necessarily be infringed by implementations of this OASIS Standards Final Deliverable, to notify OASIS TC Administrator and provide an indication of its willingness to grant patent licenses to such patent claims in a manner consistent with the IPR Mode of the OASIS Technical Committee that produced this deliverable.]</p>
+<p>[OASIS invites any party to contact the OASIS TC Administrator if it is aware of a claim of ownership of any patent claims that would necessarily be infringed by implementations of this OASIS Standards Final Deliverable by a patent holder that is not willing to provide a license to such patent claims in a manner consistent with the IPR Mode of the OASIS Technical Committee that produced this OASIS Standards Final Deliverable. OASIS may include such claims on its website, but disclaims any obligation to do so.]</p>
+<p>[OASIS takes no position regarding the validity or scope of any intellectual property or other rights that might be claimed to pertain to the implementation or use of the technology described in this OASIS Standards Final Deliverable or the extent to which any license under such rights might or might not be available; neither does it represent that it has made any effort to identify any such rights. Information on OASIS’ procedures with respect to rights in any document or deliverable produced by an OASIS Technical Committee can be found on the OASIS website. Copies of claims of rights made available for publication and any assurances of licenses to be made available, or the result of an attempt made to obtain a general license or permission for the use of such proprietary rights by implementers or users of this OASIS Standards Final Deliverable, can be obtained from the OASIS TC Administrator. OASIS makes no representation that any information or list of intellectual property rights will at any time be complete, or that any claims in such list are, in fact, Essential Claims.]</p>
+<p>The name “OASIS” is a trademark of OASIS, the owner and developer of this specification, and should be used only to refer to the organization and its official outputs. OASIS welcomes reference to, and implementation and use of, specifications, while reserving the right to enforce its marks against misleading uses. Please see <a href="https://www.oasis-open.org/policies-guidelines/trademark/" class="uri">https://www.oasis-open.org/policies-guidelines/trademark/</a> for above guidance.</p>
+<h1 class="unnumbered" id="introduction">1 Introduction</h1>
+<h2 class="unnumbered" id="purpose">1.1 Purpose</h2>
+<p>This document is the list of changes required by section 2.9 of the OASIS TC Process for Errata to an OASIS Standard. It lists seven proposed corrections to <em>Open Document Format for Office Applications (OpenDocument) Version 1.4</em>, OASIS Standard, 6 October 2025.</p>
+<p>The editor proposed corrections 2.1 to 2.4 to the TC as non-material changes on 28 October 2026. Corrections 2.5 and 2.6 follow the editor’s note of 22 October 2026 that Annex A is missing in Part 4; OASIS staff added them from the published files. Correction 2.7 follows the report to the TC by Regina Henschel on 31 October 2026 of broken references in section 17.26 of Part 3; OASIS staff added it from the published files. Under section 2.9 of the TC Process, the TC decides by Full Majority Vote whether they constitute a Material Change. Three corrections replace the address, edition or date of a normative reference. Three correct entries in the Tables of Contents of Parts 2 and 4. The seventh repairs the attribute references in one section of Part 3.</p>
+<h2 class="unnumbered" id="how-the-corrections-apply">1.2 How the corrections apply</h2>
+<p>Each correction applies to the authoritative ODT file of the named part and to its HTML and PDF renderings. For each correction this document gives the location, the text as published in the OASIS Standard, and the corrected text.</p>
+<p>Text not listed here, including the schemas and the conformance requirements, is unchanged. Parts 2 and 4 also cite the Fourth Edition of XML 1.0 in their normative references; this document does not change those entries.</p>
+<p>This document does not change the published OASIS Standard files. Once approved as Approved Errata, it is made available with the OASIS Standard it corrects.</p>
+<h1 class="unnumbered" id="corrections">2 Corrections</h1>
+<h2 class="unnumbered" id="part-2-packages-normative-references-zip">2.1 Part 2: Packages, Normative References, [ZIP]</h2>
+<p><strong>Location:</strong> Part 2: Packages, section 1.3 Normative References, entry [ZIP].</p>
+<p><strong>Published text:</strong></p>
+<blockquote>
+<p>[ZIP] PKWARE Inc. Zip APPNOTE Version 6.2.0, http://www.pkware.com/support/application-note-archives, 2004</p>
+</blockquote>
+<p><strong>Corrected text:</strong></p>
+<blockquote>
+<p>[ZIP] PKWARE Inc. Zip APPNOTE Version 6.2.0, https://www.pkware.com/documents/APPNOTE/APPNOTE_6.2.0.txt/, 2004</p>
+</blockquote>
+<p><strong>Reason:</strong> the published address no longer serves the Version 6.2.0 application note. The corrected address returns the plain-text Version 6.2.0 note, revised 26 April 2004 (checked 2 November 2026; PKWARE redirects the address to a copy on its download server). The editor’s submission gave http://www.pkware.com/documents/application-note-archivesAPPNOTE/APPNOTE_6.2.0.txt, which joins two paths and leads to a general PKWARE page; OASIS staff proposed a corrected address on 29 October 2026, and the editor confirmed the address above on 30 October 2026.</p>
+<h2 class="unnumbered" id="part-3-opendocument-schema-normative-references-dcmi">2.2 Part 3: OpenDocument Schema, Normative References, [DCMI]</h2>
+<p><strong>Location:</strong> Part 3: OpenDocument Schema, section 1.3 Normative References, entry [DCMI].</p>
+<p><strong>Published text:</strong></p>
+<blockquote>
+<p>[DCMI] Dublin Core Metadata Element Set, Version 1.1: Reference Description, http://www.dublincore.org/documents/2008/01/14/dces/, Dublin Core Metadata Initiative, 2003.</p>
+</blockquote>
+<p><strong>Corrected text:</strong></p>
+<blockquote>
+<p>[DCMI] Dublin Core Metadata Element Set, Version 1.1: Reference Description, http://www.dublincore.org/specifications/dublin-core/dces/, Dublin Core Metadata Initiative, 2012.</p>
+</blockquote>
+<p><strong>Reason:</strong> the Dublin Core Metadata Initiative now publishes the Element Set at the corrected address; the year changes to match that publication.</p>
+<h2 class="unnumbered" id="part-3-opendocument-schema-normative-references-xml1.0">2.3 Part 3: OpenDocument Schema, Normative References, [XML1.0]</h2>
+<p><strong>Location:</strong> Part 3: OpenDocument Schema, section 1.3 Normative References, entry [XML1.0].</p>
+<p><strong>Published text:</strong></p>
+<blockquote>
+<p>[XML1.0] Tim Bray, Jean Paoli, C. M. Sperberg-McQueen, Eve Maler, François Yergeau , Extensible Markup Language (XML) 1.0 (Fourth Edition), http://www.w3.org/TR/2006/REC-xml-20060816/, W3C, 2006.</p>
+</blockquote>
+<p><strong>Corrected text:</strong></p>
+<blockquote>
+<p>[XML1.0] Tim Bray, Jean Paoli, C. M. Sperberg-McQueen, Eve Maler, François Yergeau , Extensible Markup Language (XML) 1.0 (Fifth Edition), https://www.w3.org/TR/2008/REC-xml-20081126/, W3C, 2008.</p>
+</blockquote>
+<p><strong>Reason:</strong> the reference is updated to the Fifth Edition of XML 1.0 (W3C Recommendation, 26 November 2008).</p>
+<h2 class="unnumbered" id="part-4-recalculated-formula-openformula-format-table-of-contents">2.4 Part 4: Recalculated Formula (OpenFormula) Format, Table of Contents</h2>
+<p><strong>Location:</strong> Part 4: Recalculated Formula (OpenFormula) Format, Table of Contents, the entries under 6.10 Date and Time Functions.</p>
+<p><strong>Published text:</strong> the Table of Contents has no entry for section 6.10.8 EASTERSUNDAY. In the ODT it reads “6.10.7 DAYS360 … 70” followed by “6.10.8 EDATE … 70”, and every later entry under 6.10, up to “6.10.24 YEARFRAC … 75”, carries a number one lower than the heading it points to (page numbers omitted below):</p>
+<table>
+<thead>
+<tr>
+<th>Published entry</th>
+<th>Heading in the body of Part 4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6.10.7 DAYS360</td>
+<td>6.10.7 DAYS360</td>
+</tr>
+<tr>
+<td>(no entry)</td>
+<td>6.10.8 EASTERSUNDAY</td>
+</tr>
+<tr>
+<td>6.10.8 EDATE</td>
+<td>6.10.9 EDATE</td>
+</tr>
+<tr>
+<td>6.10.9 EOMONTH</td>
+<td>6.10.10 EOMONTH</td>
+</tr>
+<tr>
+<td>6.10.10 HOUR</td>
+<td>6.10.11 HOUR</td>
+</tr>
+<tr>
+<td>6.10.11 ISOWEEKNUM</td>
+<td>6.10.12 ISOWEEKNUM</td>
+</tr>
+<tr>
+<td>6.10.12 MINUTE</td>
+<td>6.10.13 MINUTE</td>
+</tr>
+<tr>
+<td>6.10.13 MONTH</td>
+<td>6.10.14 MONTH</td>
+</tr>
+<tr>
+<td>6.10.14 NETWORKDAYS</td>
+<td>6.10.15 NETWORKDAYS</td>
+</tr>
+<tr>
+<td>6.10.15 NOW</td>
+<td>6.10.16 NOW</td>
+</tr>
+<tr>
+<td>6.10.16 SECOND</td>
+<td>6.10.17 SECOND</td>
+</tr>
+<tr>
+<td>6.10.17 TIME</td>
+<td>6.10.18 TIME</td>
+</tr>
+<tr>
+<td>6.10.18 TIMEVALUE</td>
+<td>6.10.19 TIMEVALUE</td>
+</tr>
+<tr>
+<td>6.10.19 TODAY</td>
+<td>6.10.20 TODAY</td>
+</tr>
+<tr>
+<td>6.10.20 WEEKDAY</td>
+<td>6.10.21 WEEKDAY</td>
+</tr>
+<tr>
+<td>6.10.21 WEEKNUM</td>
+<td>6.10.22 WEEKNUM</td>
+</tr>
+<tr>
+<td>6.10.22 WORKDAY</td>
+<td>6.10.23 WORKDAY</td>
+</tr>
+<tr>
+<td>6.10.23 YEAR</td>
+<td>6.10.24 YEAR</td>
+</tr>
+<tr>
+<td>6.10.24 YEARFRAC</td>
+<td>6.10.25 YEARFRAC</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Corrected text:</strong> the Table of Contents is regenerated from the headings, so that it lists 6.10.8 EASTERSUNDAY between 6.10.7 DAYS360 and 6.10.9 EDATE, and numbers the entries from EDATE to YEARFRAC 6.10.9 to 6.10.25, matching the headings in the right-hand column above. Page numbers in the regenerated Table of Contents follow the pagination of the document. The body of Part 4, including section 6.10.8 EASTERSUNDAY and the cross-references to it, is unchanged. Regenerating the Table of Contents also corrects its Appendix A entries, as set out in 2.5.</p>
+<p><strong>Reason:</strong> the published Table of Contents omits EASTERSUNDAY and numbers the entries after it one below their headings.</p>
+<h2 class="unnumbered" id="part-4-recalculated-formula-openformula-format-table-of-contents-appendix-a">2.5 Part 4: Recalculated Formula (OpenFormula) Format, Table of Contents, Appendix A</h2>
+<p><strong>Location:</strong> Part 4: Recalculated Formula (OpenFormula) Format, Table of Contents, the entries for Appendix A.</p>
+<p><strong>Published text:</strong> the Table of Contents has two entries for Appendix A, neither of which matches the appendix in the body of Part 4:</p>
+<blockquote>
+<p>Appendix A. Changes From Previous Specification Versions (Non Normative) … 209</p>
+<p>A.1. Changes from “Open Document Format for Office Applications (OpenDocument) v1.2” … 209</p>
+</blockquote>
+<p>The body of Part 4 has a single appendix, headed:</p>
+<blockquote>
+<p>Appendix A Changes from “Open Document Format for Office Applications (OpenDocument) v1.3”</p>
+</blockquote>
+<p>In the ODT, the first entry links to a heading that no longer exists in the body, and the second links to the appendix heading but carries an older title.</p>
+<p><strong>Corrected text:</strong> the Table of Contents is regenerated from the headings, so that it has one entry for Appendix A:</p>
+<blockquote>
+<p>Appendix A Changes from “Open Document Format for Office Applications (OpenDocument) v1.3”</p>
+</blockquote>
+<p>with its page number following the pagination of the document. The body of Part 4, including Appendix A, is unchanged.</p>
+<p><strong>Reason:</strong> the published Table of Contents carries the appendix titles of an earlier version of Part 4 and does not match the appendix heading.</p>
+<h2 class="unnumbered" id="part-2-packages-table-of-contents-appendix-d">2.6 Part 2: Packages, Table of Contents, Appendix D</h2>
+<p><strong>Location:</strong> Part 2: Packages, Table of Contents, the entry for Appendix D.</p>
+<p><strong>Published text:</strong></p>
+<blockquote>
+<p>Appendix D Changes from “Open Document Format for Office Applications (OpenDocument) v1.2” … 35</p>
+</blockquote>
+<p>The heading of Appendix D in the body of Part 2 reads:</p>
+<blockquote>
+<p>Appendix D Changes from “Open Document Format for Office Applications (OpenDocument) v1.3”</p>
+</blockquote>
+<p><strong>Corrected text:</strong></p>
+<blockquote>
+<p>Appendix D Changes from “Open Document Format for Office Applications (OpenDocument) v1.3” … 35</p>
+</blockquote>
+<p>The body of Part 2, including Appendix D, is unchanged.</p>
+<p><strong>Reason:</strong> the published Table of Contents entry carries the appendix title of an earlier version of Part 2 and does not match the appendix heading.</p>
+<h2 class="unnumbered" id="part-3-opendocument-schema-section-17.26-stylebackground-fill">2.7 Part 3: OpenDocument Schema, section 17.26 &lt;style:background-fill&gt;</h2>
+<p><strong>Location:</strong> Part 3: OpenDocument Schema, section 17.26 &lt;style:background-fill&gt;, the paragraph listing the attributes of the element.</p>
+<p><strong>Published text:</strong></p>
+<blockquote>
+<p>The &lt;style:background-fill&gt; element has the following attributes: draw:fill Error: Reference source not found, draw:fill-color Error: Reference source not found, draw:fill-gradient-name Error: Reference source not found, draw:fill-hatch-name Error: Reference source not found, draw:fill-hatch-solid Error: Reference source not found, draw:fill-image-height Error: Reference source not found, draw:fill-image-name Error: Reference source not found, draw:fill-image-ref-point Error: Reference source not found, draw:fill-image-ref-point-x Error: Reference source not found, draw:fill-image-ref-point-y Error: Reference source not found, draw:fill-image-width Error: Reference source not found, draw:gradient-step-count Error: Reference source not found, draw:opacity 19.202, draw:opacity-name Error: Reference source not found, draw:secondary-fill-color Error: Reference source not found, draw:tile-repeat-offset Error: Reference source not found, style:repeat 19.515and svg:fill-rule Error: Reference source not found.</p>
+</blockquote>
+<p>Sixteen of the references give “Error: Reference source not found” in place of a section number. In the ODT they refer to targets named “attribute-draw:…” and “attribute-svg:fill-rule”, which do not exist in Part 3. The references for draw:opacity and style:repeat resolve, but to the attribute definitions in sections 19.202 and 19.515.</p>
+<p><strong>Corrected text:</strong></p>
+<blockquote>
+<p>The &lt;style:background-fill&gt; element has the following attributes: draw:fill 20.118, draw:fill-color 20.119, draw:fill-gradient-name 20.120, draw:fill-hatch-name 20.121, draw:fill-hatch-solid 20.122, draw:fill-image-height 20.123, draw:fill-image-name 20.124, draw:fill-image-ref-point 20.125, draw:fill-image-ref-point-x 20.126, draw:fill-image-ref-point-y 20.127, draw:fill-image-width 20.128, draw:gradient-step-count 20.137, draw:opacity 20.152, draw:opacity-name 20.153, draw:secondary-fill-color 20.157, draw:tile-repeat-offset 20.175, style:repeat 20.341 and svg:fill-rule 20.406.</p>
+</blockquote>
+<p>Each reference refers to the matching property definition in chapter 20 (“property-draw:…” and “property-svg:fill-rule”), as the references in section 17.25 &lt;style:drawing-page-properties&gt; do. The rest of section 17.26 is unchanged.</p>
+<p><strong>Reason:</strong> the generated references in section 17.26 point to attribute definitions instead of the property definitions that apply to &lt;style:background-fill&gt;; sixteen of them do not resolve.</p>
+<h1 class="unnumbered" id="appendix-a.-revision-history">Appendix A. Revision History</h1>
+<p>(This appendix does not form an integral part of this Specification and is informational.)</p>
+<p><strong>Revision:</strong> Errata 01 CSD01</p>
+<p><strong>Date:</strong> 29 October 2026</p>
+<p><strong>Editor:</strong> Patrick Durusau</p>
+<p><strong>Changes made:</strong></p>
+<ul>
+<li>Correction 2.1, Part 2, Normative References, [ZIP]: the address corrected. Submitted to the TC by the editor, Patrick Durusau (28 October 2026), with the address proposed by OASIS staff (29 October 2026) and confirmed by the editor (30 October 2026).</li>
+<li>Correction 2.2, Part 3, Normative References, [DCMI]: the address and year corrected. Submitted to the TC by the editor (28 October 2026).</li>
+<li>Correction 2.3, Part 3, Normative References, [XML1.0]: the Fifth Edition cited. Submitted to the TC by the editor (28 October 2026).</li>
+<li>Correction 2.4, Part 4, Table of Contents: the entry for 6.10.8 EASTERSUNDAY added and the entries after it renumbered. Submitted to the TC by the editor (28 October 2026).</li>
+<li>Correction 2.5, Part 4, Table of Contents, Appendix A entries. Added by OASIS staff (6 November 2026) following the editor’s note of 22 October 2026 on Annex A in Part 4.</li>
+<li>Correction 2.6, Part 2, Table of Contents, Appendix D entry. Added by OASIS staff (6 November 2026) following the editor’s note of 22 October 2026 on Annex A in Part 4.</li>
+<li>Correction 2.7, Part 3, section 17.26, the attribute references. Added by OASIS staff (6 November 2026) following the report by Regina Henschel (31 October 2026).</li>
+</ul>
+</body>
+</html>

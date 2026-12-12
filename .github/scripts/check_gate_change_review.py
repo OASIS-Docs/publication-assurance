@@ -18,6 +18,15 @@ tests. It also passes when it reads `not applicable: <reason>` (a pure
 refactor or a message-text change), and then the reason is on the record.
 A pull request that does not touch a gated path passes without a section.
 
+A review states its verdict on exactly one line, `Verdict: PASS` or
+`Verdict: FAIL`. A section whose stated verdict is anything but PASS is
+refused, whatever tests it names, and so is one that states no verdict or
+more than one (the second review of 11 Dec 2026: a section with its FAIL line
+deleted passed on its test ids alone): PR #108 (Dec 2026) carried a review that said FAIL and named four
+tests the fix had to add, and this check would have passed it once the tests
+existed, without anyone reviewing the fix. The gated paths are the checker
+(pub-check/) and the rendering checks (render/).
+
     PR_BODY="..." check_gate_change_review.py --base <sha> --head <sha> [--repo DIR]
 
 Exit 0 pass, 1 refused, 2 bad invocation. Standard library only. The body
@@ -33,7 +42,15 @@ import re
 import subprocess
 import sys
 
-GATED = re.compile(r"^pub-check/[^/]+\.py$")   # the checker and any module beside it
+GATED = re.compile(r"^(?:pub-check|render)/[^/]+\.py$")   # the checker, the rendering
+                                                         # checks, and any module beside them
+VERDICT = re.compile(r"(?i)\bverdict\b[*_`\s]*[:=][*_`\s]*([A-Za-z]+)")
+
+
+def stated_verdicts(section: str) -> list[str]:
+    """Each verdict the review states, as written after `Verdict:` (bold or
+    not), upper-cased."""
+    return [v.upper() for v in VERDICT.findall(section)]
 NODE = re.compile(r"(tests/[\w./-]+\.py)::((?:[A-Z]\w*::)?test_\w+)")
 
 
@@ -138,6 +155,12 @@ def evaluate(body: str, base: str, head: str, repo: str = ".") -> tuple[bool, st
     na = re.search(r"(?im)^\s*not applicable\s*:[ \t]*(\S.*)$", section)
     if na:
         return True, f"Adversarial review marked not applicable: {na.group(1).strip()}"
+    not_pass = [v for v in stated_verdicts(section) if v != "PASS"]
+    if not_pass:
+        return False, (f"The adversarial review's verdict is {not_pass[0]}, not PASS. The "
+                       f"defects it names are fixed and pinned, and then an independent "
+                       f"reviewer reviews the fix and states the verdict; the author does not "
+                       f"change it.")
     nodes = NODE.findall(section)
     if not nodes:
         return False, ("The '## Adversarial review' section names no test node id "
@@ -153,6 +176,12 @@ def evaluate(body: str, base: str, head: str, repo: str = ".") -> tuple[bool, st
             problems.append(f"{path}::{name} was not added or modified by this pull request")
     if problems:
         return False, "; ".join(problems) + "."
+    said = stated_verdicts(section)
+    if len(said) != 1:
+        return False, ("The adversarial review states " + ("no verdict" if not said else
+                       f"{len(said)} verdicts") + ". The independent reviewer states one, "
+                       "'Verdict: PASS' or 'Verdict: FAIL'; the author does not write or "
+                       "delete it.")
     return True, f"Adversarial review pinned by {len(nodes)} test(s) this pull request adds or changes."
 
 

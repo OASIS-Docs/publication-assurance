@@ -99,7 +99,7 @@ jobs:
       - name: Install test dependencies
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install pytest beautifulsoup4 PyYAML requests pillow
+          python3 -m pip install pytest beautifulsoup4 PyYAML requests pillow pymupdf
 
       # google-chrome ships on the runner image, so the Validation Report PDF
       # test must run here: REQUIRE_CHROME=1 turns its skip into a failure.
@@ -108,6 +108,7 @@ jobs:
           REQUIRE_CHROME: "1"
           REQUIRE_PANDOC: "1"
           REQUIRE_CONVERTER: "1"
+          REQUIRE_RENDER_CHECKS: "1"
         run: pytest tests/ -v
 
       # The registry/AST parity assertion inside --list-checks is the tool's
@@ -266,7 +267,7 @@ jobs:
           wkhtmltopdf --version
 
       - name: Install test dependencies
-        run: python3 -m pip install pytest beautifulsoup4 PyYAML requests pymupdf
+        run: python3 -m pip install pytest beautifulsoup4 PyYAML requests pymupdf pillow
 
       - name: Render a real package and measure its type sizes
         env:

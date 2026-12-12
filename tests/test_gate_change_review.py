@@ -82,7 +82,8 @@ def test_the_script_exists_and_is_stdlib_only():
 
 
 def test_pr9_with_its_pinned_counterexample_passes():
-    ok, why = verdict(f"Fix.\n\n## Adversarial review\n\nrev agent. Pinned by {PINNED}.\n")
+    ok, why = verdict(f"Fix.\n\n## Adversarial review\n\nrev agent. Verdict: PASS. "
+                      f"Pinned by {PINNED}.\n")
     assert ok, why
 
 
@@ -139,7 +140,8 @@ def test_the_cli_exit_code_follows_the_verdict(tmp_path):
     assert r.returncode == 1, r.stdout + r.stderr
     r = subprocess.run(["python3", str(SCRIPT), "--base", PR9[0], "--head", PR9[1],
                         "--repo", str(REPO_ROOT)],
-                       env={"PR_BODY": f"## Adversarial review\n{PINNED}", "PATH": "/usr/bin:/bin"},
+                       env={"PR_BODY": f"## Adversarial review\nVerdict: PASS\n{PINNED}",
+                            "PATH": "/usr/bin:/bin"},
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
 
@@ -214,7 +216,7 @@ def test_the_shipped_template_with_not_applicable_passes():
 def test_heading_variants_and_class_node_ids_are_read():
     for head in ("#### Adversarial review", "**Adversarial review**",
                  "## Adversarial review (independent)"):
-        assert verdict(f"{head}\n\n{PINNED}\n")[0], head
+        assert verdict(f"{head}\n\nVerdict: PASS\n\n{PINNED}\n")[0], head
     assert load().NODE.findall("tests/x.py::TestC::test_y") == [("tests/x.py", "TestC::test_y")]
 
 
@@ -229,7 +231,7 @@ def test_a_test_that_asserts_through_a_helper_is_a_pin(tmp_path):
             "def helper_without_checks():\n    return 1\n\n\n"
             "def test_calls_only_a_non_asserting_helper():\n    helper_without_checks()\n")
     repo, head = _synthetic(tmp_path, edit)
-    ok, why = load().evaluate("## Adversarial review\n\n"
+    ok, why = load().evaluate("## Adversarial review\n\nVerdict: PASS\n\n"
                               "tests/test_via_helper.py::test_bad_number_is_refused\n",
                               PR9[1], head, repo=repo)
     assert ok, why
@@ -256,3 +258,50 @@ def test_shapes_that_check_nothing_are_not_pins(tmp_path, body):
     ok, _ = load().evaluate("## Adversarial review\n\ntests/test_evasive.py::test_t\n",
                             PR9[1], head, repo=repo)
     assert not ok, body
+
+
+# A review that says FAIL is not passed by naming tests (PR #108, Dec 2026).
+
+@pytest.mark.parametrize("line", [
+    "**Verdict: FAIL.** Reviewed at fb368ad by an independent reviewer.",
+    "Verdict: FAIL", "verdict = fail", "**Verdict:** FAIL", "Verdict: pending re-review",
+    "Verdict: PASS\n\nSecond reviewer. Verdict: FAIL"])
+def test_a_review_whose_verdict_is_not_pass_is_refused(line):
+    ok, why = verdict(f"## Adversarial review\n\n{line}\n\nPinned by {PINNED}.\n")
+    assert not ok and "not PASS" in why, why
+
+
+@pytest.mark.parametrize("line", [
+    "The reviewer gave no verdict line.",
+    "The check reads the shape of this section and the verdict. Nothing else.",
+    "Verdict: PASS\n\nVerdict: PASS"])
+def test_a_review_with_no_verdict_line_or_two_is_refused(line):
+    """The second review of 11 Dec 2026: deleting the FAIL line, rather than
+    having the reviewer write PASS, used to pass on the test ids alone."""
+    ok, why = verdict(f"## Adversarial review\n\n{line}\n\nPinned by {PINNED}.\n")
+    assert not ok and ("states no verdict" in why or "states 2 verdicts" in why), why
+
+
+@pytest.mark.parametrize("line", [
+    "**Verdict: PASS.** Reviewed by an independent reviewer.", "Verdict: PASS"])
+def test_a_review_whose_verdict_is_pass_is_judged_on_its_tests(line):
+    ok, why = verdict(f"## Adversarial review\n\n{line}\n\nPinned by {PINNED}.\n")
+    assert ok, why
+    ok, why = verdict(f"## Adversarial review\n\n{line}\n\n"
+                      "tests/test_stage_uri_live_first_stage.py::test_no_such_thing\n")
+    assert not ok and "does not exist" in why
+
+
+def test_a_verdict_outside_the_review_section_is_not_the_reviews():
+    ok, why = verdict(f"## Tests\n\nVerdict: FAIL on the old build.\n\n"
+                      f"## Adversarial review\n\nVerdict: PASS. Pinned by {PINNED}.\n")
+    assert ok, why
+
+
+def test_the_rendering_checks_are_gated(tmp_path):
+    def edit(repo):
+        (repo / "render").mkdir(exist_ok=True)
+        (repo / "render/render_checks.py").write_text("RULE = 1\n")
+    repo, head = _synthetic(tmp_path, edit)
+    ok, why = load().evaluate("Docs only.", PR9[1], head, repo=repo)
+    assert not ok and "render/render_checks.py" in why

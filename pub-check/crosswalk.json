@@ -11,9 +11,9 @@
   "missing": 30,
   "conditions_total": 96,
   "policy_grounded": 95,
-  "operational_extra": 87,
-  "total_conditions": 186,
-  "total_signatures": 182,
+  "operational_extra": 95,
+  "total_conditions": 194,
+  "total_signatures": 190,
   "policy_grounded_conditions": 98
  },
  "criteria": [
@@ -1366,6 +1366,46 @@
   {
    "check": "pdf-legibility",
    "sig": "pdftotext -bbox failed",
+   "status": "operational-extra"
+  },
+  {
+   "check": "pdf-render",
+   "sig": "Cover logo: ",
+   "status": "operational-extra"
+  },
+  {
+   "check": "pdf-render",
+   "sig": "Failed cross-references: ",
+   "status": "operational-extra"
+  },
+  {
+   "check": "pdf-render",
+   "sig": "NOT EVALUATED: the rendering checks could not read the PDF",
+   "status": "operational-extra"
+  },
+  {
+   "check": "pdf-render",
+   "sig": "NOT EVALUATED: the rendering checks did not run",
+   "status": "operational-extra"
+  },
+  {
+   "check": "pdf-render",
+   "sig": "PDF fonts: ",
+   "status": "operational-extra"
+  },
+  {
+   "check": "pdf-render",
+   "sig": "Page footer: ",
+   "status": "operational-extra"
+  },
+  {
+   "check": "pdf-render",
+   "sig": "Page size: ",
+   "status": "operational-extra"
+  },
+  {
+   "check": "pdf-render",
+   "sig": "rendering check did not run",
    "status": "operational-extra"
   },
   {

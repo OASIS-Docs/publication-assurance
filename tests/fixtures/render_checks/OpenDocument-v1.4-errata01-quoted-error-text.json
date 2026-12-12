@@ -1,0 +1,14 @@
+{
+ "quoted_error_text": [
+  {
+   "passage": "The <style:background-fill> element has the following attributes: draw:fill Error: Reference source not found, draw:fill-color Error: Reference source not found, draw:fill-gradient-name Error: Reference source not found, draw:fill-hatch-name Error: Reference source not found, draw:fill-hatch-solid Error: Reference source not found, draw:fill-image-height Error: Reference source not found, draw:fill-image-name Error: Reference source not found, draw:fill-image-ref-point Error: Reference source not found, draw:fill-image-ref-point-x Error: Reference source not found, draw:fill-image-ref-point-y Error: Reference source not found, draw:fill-image-width Error: Reference source not found, draw:gradient-step-count Error: Reference source not found, draw:opacity 19.202, draw:opacity-name Error: Reference source not found, draw:secondary-fill-color Error: Reference source not found, draw:tile-repeat-offset Error: Reference source not found, style:repeat 19.515and svg:fill-rule Error: Reference source not found",
+   "count": 16,
+   "reason": "correction 2.7 quotes section 17.26 of Part 3 as the OASIS Standard published it, failed references included"
+  },
+  {
+   "passage": "Sixteen of the references give “Error: Reference source not found” in place of a section number",
+   "count": 1,
+   "reason": "correction 2.7 describes the failed references it corrects in the published text"
+  }
+ ]
+}

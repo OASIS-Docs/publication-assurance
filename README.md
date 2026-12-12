@@ -4,14 +4,14 @@ SPDX-License-Identifier: Apache-2.0
 Authored by Michael Coletta, Technical Advisor to OASIS Open.
 -->
 
-![OASIS Publication Assurance](assets/hero.png?v=186)
+![OASIS Publication Assurance](assets/hero.png?v=194)
 
 <p align="center">
   <a href="LICENSE"><img alt="Code: Apache-2.0" src="https://img.shields.io/badge/code-Apache--2.0-2c4a8a"></a>
   <a href="NOTICE"><img alt="Criteria prose: OASIS verbatim-only" src="https://img.shields.io/badge/criteria_prose-OASIS_verbatim--only-446CAA"></a>
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776ab">
   <img alt="Dependencies: stdlib only" src="https://img.shields.io/badge/dependencies-stdlib_only-2f9e44">
-  <img alt="Checks: 186 individual, 62 classes" src="https://img.shields.io/badge/checks-186_individual_%C2%B7_62_classes-f08c00">
+  <img alt="Checks: 194 individual, 63 classes" src="https://img.shields.io/badge/checks-194_individual_%C2%B7_63_classes-f08c00">
   <img alt="Regression corpus: 12 packages" src="https://img.shields.io/badge/regression_corpus-12_packages-6741d9">
 </p>
 
@@ -47,7 +47,7 @@ Add `--json` for machine-readable output, or `--emit-manifest` to also
 write the two release manifests: `manifest.json` and the `<stem>-manifest.txt`
 Work Product Manifest File.
 
-![oasis-pub-check output](assets/gate.png?v=186)
+![oasis-pub-check output](assets/gate.png?v=194)
 
 ### 2. In your TC repo on GitHub
 
@@ -113,7 +113,7 @@ change to `main`, so the files here remain the source.
 
 ## Areas covered by the checks
 
-The 186 individual checks (62 check classes; `--list-checks` asserts that
+The 194 individual checks (63 check classes; `--list-checks` asserts that
 inventory against the code) cover six areas:
 
 - **Naming and stages**: stage tokens, version directories, filename
@@ -144,9 +144,9 @@ candidate whose blocker set TC Administration had already established by hand.
 
 ## Criteria sources
 
-![How a criterion is sourced from policy](assets/authority.png?v=186)
+![How a criterion is sourced from policy](assets/authority.png?v=194)
 
-Every acceptance criterion cites the rule it enforces. 98 of the 186 checks
+Every acceptance criterion cites the rule it enforces. 98 of the 194 checks
 trace to a verbatim clause in the policy corpus; the rest are operational
 rules from correction rounds. The full criterion-to-clause map, with the exact
 quoted text and its source, is [`AUTHORITIES.md`](pub-check/AUTHORITIES.md).
@@ -162,9 +162,9 @@ tool's own registry, on every run.
 
 ## Validation and audit
 
-![Validation and audit dovetail](assets/architecture/validation-audit-dovetail.png?v=186)
+![Validation and audit dovetail](assets/architecture/validation-audit-dovetail.png?v=194)
 
-Your TC runs oasis-pub-check in its own CI. It evaluates all 186 conditions and
+Your TC runs oasis-pub-check in its own CI. It evaluates all 194 conditions and
 reports each as the value the tool pulled from the package next to the value it
 was compared to, both in full. TC Administration
 re-runs the identical code at intake (checklist step 4b) and adds the
@@ -193,7 +193,7 @@ emits a `nide-manifest` that pub-check hash-verifies at intake. A green
 manifest lets intake confirm the published bytes match the build the TC
 approved.
 
-![How pub-check dovetails with nide](assets/architecture/nide-bridge.png?v=186)
+![How pub-check dovetails with nide](assets/architecture/nide-bridge.png?v=194)
 
 ## Repository structure
 
@@ -205,7 +205,7 @@ publication-assurance/
 ├── CHANGELOG.md                     # Versioned audit trail: which issue drove which criteria
 ├── action.yml                       # The drop-in GitHub Action a TC calls in one step
 ├── pub-check/                       # The acceptance criteria
-│   ├── oasis_pub_check.py           #   186 individual checks in 62 classes, stdlib only
+│   ├── oasis_pub_check.py           #   194 individual checks in 63 classes, stdlib only
 │   ├── CHECKS.md                    #   the acceptance criteria catalog, generated from the code
 │   ├── AUTHORITIES.md               #   the criterion-to-clause map (verbatim OASIS policy)
 │   ├── render_checks_md.py          #   the generator (keeps CHECKS.md in sync)
@@ -235,7 +235,8 @@ publication-assurance/
 │   │                                #   (.github/src/pipeline/toc_pages.py), check the package
 │   ├── footer.py / print_pdf.mjs    #   the published PDF footer, read from the document
 │   ├── compare.mjs                  #   published and rendered HTML side by side at anchors
-│   └── review_pairs.py              #   PDF page pairs for a reviewer, a planted fault, the grade
+│   ├── review_pairs.py              #   PDF page pairs for a reviewer, a planted fault, the grade
+│   └── render_checks.py             #   the PDF as it looks: cover logo, error text, page size, footer, fonts, cover layout
 ├── harvest/                         # Learn from every run: records in, candidate check improvements out
 │   └── harvest.py                   #   re-runs the checks on recorded packages, reads audits and adjudications
 ├── docbook-markdown/action.yml      # The one-step action for a DocBook specification's Markdown edition
@@ -268,6 +269,8 @@ publication-assurance/
 │   ├── test_verify_md.py            #   the verifier on DMLex v1.0 OS, and on altered copies
 │   ├── test_verify_pdf.py           #   the PDF verifier: unnumbered contents, list letters, footers
 │   ├── test_review_pairs.py         #   page pairs, and a grader invented lines cannot pass
+│   ├── test_render_checks.py        #   the rendering checks on the published ODF v1.4 Errata 01 and its OASIS Standard
+│   ├── test_pdf_render_hook.py      #   pub-check reports the rendering checks, and says when they did not run
 │   ├── test_docbook_to_markdown.py  #   DMLex DocBook to the committed Markdown, byte for byte
 │   ├── test_render.py               #   DMLex rendered: footer, contents pages, check, compare
 │   ├── test_step1_fidelity.py       #   step 1's own HTML of DMLex against the published page
@@ -312,7 +315,7 @@ CI installs:
 python3 -m venv .venv && source .venv/bin/activate
 pip install pytest beautifulsoup4 PyYAML requests pillow
 # bs4 and requests: the pipeline; PyYAML: the criteria; Pillow: review_pairs.py
-pip install pymupdf    # optional: the PDF type-scale and Validation Report PDF tests
+pip install pymupdf    # the rendering checks (render/render_checks.py), the PDF type-scale and Validation Report PDF tests
 pytest tests/ -v                                    # the full suite
 pytest tests/test_delivery_items.py -v              # one file
 pytest tests/test_delivery_items.py::test_index_html_is_never_selected_as_the_delivery_item
