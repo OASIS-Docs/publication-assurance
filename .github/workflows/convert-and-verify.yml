@@ -68,7 +68,7 @@ on:
         description: The publication-assurance release whose tools run; leave as is
         required: false
         type: string
-        default: v1.17.2
+        default: v1.18.0
 
 permissions:
   contents: read
