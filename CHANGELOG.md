@@ -26,8 +26,12 @@ Each version is anchored by a git tag on this repository.
 
 ## Unreleased
 
-MINOR (v1.18.0): a new check class, `pdf-render`, and the tool behind it,
-`render/render_checks.py`. 194 conditions in 63 classes (was 186 in 62).
+Nothing yet.
+
+## v1.18.0 - 2026-12-12
+
+MINOR: a new check class, `pdf-render`, and the tool behind it,
+`render/render_checks.py` (#108). 194 conditions in 63 classes (was 186 in 62).
 
 Both published stages of OpenDocument v1.4 Errata 01 (CSD01 on 19 November
 2026, Approved Errata on 11 December 2026) had no OASIS logo on the PDF cover,
