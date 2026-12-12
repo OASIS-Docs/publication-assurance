@@ -9,7 +9,7 @@
     {
       "severity": "INFO",
       "check": "revision-collision",
-      "message": "Published stages already live under https://docs.oasis-open.org/csaf/csaf/v2.1/: csd01, csd02, csd03, csd04."
+      "message": "Published stages already live under https://docs.oasis-open.org/csaf/csaf/v2.1/: cs01, csd01, csd02, csd03, csd04."
     },
     {
       "severity": "INFO",
@@ -40,6 +40,11 @@
       "severity": "WARN",
       "check": "pdf-toc-pages",
       "message": "The PDF's table of contents gives no page number for 356 of its 356 entries: a reader of the PDF cannot find a section by it."
+    },
+    {
+      "severity": "BLOCKER",
+      "check": "pdf-render",
+      "message": "Page footer: 249 of 249 page(s) have no footer at all (page 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ...)."
     },
     {
       "severity": "WARN",
@@ -107,7 +112,7 @@
       "message": "No manifest.json in the package. Emit one (--emit-manifest or your own tool) and intake verification becomes automatic."
     }
   ],
-  "blockers": 1,
+  "blockers": 2,
   "conditions": [
     {
       "check": "stage-name",
@@ -897,6 +902,86 @@
       "condition": "The PDF's embedded fonts are declared by the package's own CSS",
       "pulls": "the font base names embedded in the PDF (pdffonts)",
       "compares_to": "the font families declared in the package's HTML/CSS (its own typography authority)",
+      "severity": "WARN"
+    },
+    {
+      "check": "pdf-render",
+      "sig": "NOT EVALUATED: the rendering checks did not run",
+      "applies": "all",
+      "requires": "render-checks",
+      "condition": "The rendering checks run on the PDF",
+      "pulls": "render/render_checks.py beside pub-check/, with PyMuPDF and Pillow",
+      "compares_to": "a run that measured the PDF; a rendering check that did not run is reported, never counted as a pass",
+      "severity": "BLOCKER"
+    },
+    {
+      "check": "pdf-render",
+      "sig": "NOT EVALUATED: the rendering checks could not read the PDF",
+      "applies": "all",
+      "requires": "render-checks",
+      "condition": "The rendering checks can open the PDF",
+      "pulls": "the outcome of opening the PDF and its HTML",
+      "compares_to": "a clean read",
+      "severity": "BLOCKER"
+    },
+    {
+      "check": "pdf-render",
+      "sig": "rendering check did not run",
+      "applies": "all",
+      "requires": "render-checks",
+      "condition": "Each rendering check completes",
+      "pulls": "each rendering check's own outcome",
+      "compares_to": "a completed measurement",
+      "severity": "BLOCKER"
+    },
+    {
+      "check": "pdf-render",
+      "sig": "Cover logo: ",
+      "applies": "all",
+      "requires": "render-checks",
+      "severity": "BLOCKER/WARN",
+      "condition": "Page 1 of the PDF, and the HTML cover, show the OASIS logo",
+      "pulls": "every embedded image on page 1 of the PDF and the artwork above its first line of text, rendered; the HTML's images before its first section heading",
+      "compares_to": "the official logo files served from docs.oasis-open.org/templates/ (OASISLogo-v3.0.png and its two predecessors), by address, by file, or as a picture: the same shape, in the same colours, at the head of the page. A superseded logo file (one of the two predecessors) is a warning, right only where the document is made to match an earlier publication that carries it"
+    },
+    {
+      "check": "pdf-render",
+      "sig": "Failed cross-references: ",
+      "applies": "all",
+      "requires": "render-checks",
+      "condition": "No failed cross-reference is printed as error text",
+      "pulls": "the text of every PDF page and of the HTML",
+      "compares_to": "none of the error texts a renderer prints for a reference, field or table of contents it could not make (Word's and LibreOffice's Error! Reference source not found, Error! Bookmark not defined, Error! No table of contents entries found and their relatives, in English, German and French; LaTeX's ?? after Section, Figure or Table; pandoc's [?]), anywhere on a page, footer included, except inside a passage declared with --quoted, whose text, count and reason are checked against the document",
+      "severity": "BLOCKER"
+    },
+    {
+      "check": "pdf-render",
+      "sig": "Page size: ",
+      "applies": "all",
+      "requires": "render-checks",
+      "condition": "Every PDF page is A4 or US Letter, one size throughout",
+      "pulls": "the size of every PDF page",
+      "compares_to": "A4 (595 by 842 points) or US Letter (612 by 792 points), either way up, the same for every page",
+      "severity": "BLOCKER"
+    },
+    {
+      "check": "pdf-render",
+      "sig": "Page footer: ",
+      "applies": "all",
+      "requires": "render-checks",
+      "condition": "Every PDF page carries the OASIS footer",
+      "pulls": "the text in the bottom of every PDF page",
+      "compares_to": "the OASIS copyright line and the page's own number (Page x of y, y being the page count)",
+      "severity": "BLOCKER"
+    },
+    {
+      "check": "pdf-render",
+      "sig": "PDF fonts: ",
+      "applies": "all",
+      "requires": "render-checks",
+      "condition": "Every font is embedded and none is a stand-in",
+      "pulls": "the fonts the PDF uses and whether each is embedded",
+      "compares_to": "no unembedded font, and no stand-in family (Liberation, DejaVu, Nimbus and the like), which shows the PDF was made on a machine without the document's own fonts",
       "severity": "WARN"
     },
     {
@@ -2023,6 +2108,15 @@
     "pdf-toc-pages": {
       "contents_entries": "356",
       "with_page_numbers": "0"
+    },
+    "pdf-render": {
+      "render_checks_version": "1.18.0",
+      "pdf_pages": "249",
+      "cover_logo": "PASS",
+      "broken_references": "PASS",
+      "page_size": "PASS",
+      "footer": "FAIL",
+      "fonts": "PASS (embedded, no stand-in; families not compared without an exemplar)"
     },
     "md-links": {
       "links_scanned": "208"
